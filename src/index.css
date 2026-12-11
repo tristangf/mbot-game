@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+:root {
+  --ink: #25304a;
+  --muted: #6d7891;
+  --cream: #fff9f2;
+  --paper: #ffffff;
+  --pink: #f46b87;
+  --pink-dark: #d94867;
+  --purple: #7c68d8;
+  --purple-soft: #f3f0ff;
+  --yellow: #ffd36e;
+  --mint: #a9dfc5;
+  --line: #eee6dc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  color: var(--ink);
+  font-family: ui-rounded, "Nunito", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+  background:
+    radial-gradient(ellipse at 6% 0%, #ffe5e2 0, transparent 36rem),
+    radial-gradient(ellipse at 95% 6%, #e8e1ff 0, transparent 32rem),
+    radial-gradient(ellipse at 50% 100%, #e4f8ef 0, transparent 34rem),
+    var(--cream);
+  user-select: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #5643c7;
+  outline-offset: 2px;
+}
+
+@keyframes floaty {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-5deg); }
+  75% { transform: rotate(5deg); }
+}
+
+.animate-floaty {
+  animation: floaty 3s ease-in-out infinite;
+}
+
+.animate-wiggle {
+  animation: wiggle 1.4s ease-in-out infinite;
+}

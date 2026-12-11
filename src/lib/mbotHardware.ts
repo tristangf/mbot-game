@@ -1,0 +1,495 @@
+import type { ConnectionMode, MbotCalibration, RgbColor } from '../types';
+
+// Minimal Web Serial & Web Bluetooth TypeScript declarations for ChromeOS / Chrome
+interface WebSerialPort {
+  open(options: { baudRate: number }): Promise<void>;
+  close(): Promise<void>;
+  readable?: ReadableStream<Uint8Array>;
+  writable?: WritableStream<Uint8Array>;
+}
+
+interface WebBluetoothCharacteristic extends EventTarget {
+  uuid: string;
+  properties: {
+    write: boolean;
+    writeWithoutResponse: boolean;
+    notify: boolean;
+  };
+  writeValueWithoutResponse?(value: Uint8Array | BufferSource): Promise<void>;
+  writeValue?(value: Uint8Array | BufferSource): Promise<void>;
+  startNotifications(): Promise<WebBluetoothCharacteristic>;
+}
+
+interface WebBluetoothService {
+  getCharacteristics(): Promise<WebBluetoothCharacteristic[]>;
+}
+
+interface WebBluetoothServer {
+  connected: boolean;
+  connect(): Promise<WebBluetoothServer>;
+  disconnect(): void;
+  getPrimaryService(uuid: string): Promise<WebBluetoothService>;
+  getPrimaryServices(): Promise<WebBluetoothService[]>;
+}
+
+interface WebBluetoothDevice extends EventTarget {
+  name?: string;
+  gatt?: WebBluetoothServer;
+}
+
+const IDX_ULTRASONIC = 0x11;
+const IDX_LINE = 0x12;
+const IDX_LIGHT = 0x13;
+const IDX_BUTTON_PUSH = 0x80;
+
+const DEV_ULTRASONIC = 1;
+const DEV_LIGHT = 3;
+const DEV_JOYSTICK = 5;
+const DEV_RGBLED = 8;
+const DEV_LINEFOLLOWER = 17;
+const DEV_TONE = 34;
+
+const ACT_GET = 1;
+const ACT_RUN = 2;
+
+function int16Bytes(val: number): [number, number] {
+  const clamped = Math.max(-255, Math.min(255, Math.round(val)));
+  const buf = new ArrayBuffer(2);
+  new DataView(buf).setInt16(0, clamped, true); // little-endian
+  const u8 = new Uint8Array(buf);
+  return [u8[0], u8[1]];
+}
+
+function uint16Bytes(val: number): [number, number] {
+  const clamped = Math.max(0, Math.min(65535, Math.round(val)));
+  return [clamped & 0xff, (clamped >> 8) & 0xff];
+}
+
+export interface SensorSnapshot {
+  ultrasonicCm?: number;
+  lineValue?: number;
+  lightLevel?: number;
+  buttonPressed?: boolean;
+}
+
+export class MbotHardwareDriver {
+  private mode: ConnectionMode = 'disconnected';
+  private deviceLabel = '';
+  private serialPort: WebSerialPort | null = null;
+  private serialReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  private bleDevice: WebBluetoothDevice | null = null;
+  private bleTxChar: WebBluetoothCharacteristic | null = null;
+
+  private rxBuffer: number[] = [];
+  private writeChain: Promise<void> = Promise.resolve();
+  private pollTimer: number | null = null;
+  private pollStep = 0;
+
+  private onSensorCallback?: (data: SensorSnapshot) => void;
+  private onConnectionCallback?: (mode: ConnectionMode, label: string) => void;
+  private calibration: MbotCalibration;
+
+  constructor(
+    initialCalibration: MbotCalibration,
+    onSensor?: (data: SensorSnapshot) => void,
+    onConnection?: (mode: ConnectionMode, label: string) => void
+  ) {
+    this.calibration = initialCalibration;
+    this.onSensorCallback = onSensor;
+    this.onConnectionCallback = onConnection;
+  }
+
+  public setCalibration(next: MbotCalibration): void {
+    this.calibration = next;
+  }
+
+  public getMode(): ConnectionMode {
+    return this.mode;
+  }
+
+  public getLabel(): string {
+    return this.deviceLabel;
+  }
+
+  public static isUsbSupported(): boolean {
+    return typeof navigator !== 'undefined' && 'serial' in navigator;
+  }
+
+  public static isBluetoothSupported(): boolean {
+    return typeof navigator !== 'undefined' && 'bluetooth' in navigator;
+  }
+
+  public async connectUsb(): Promise<void> {
+    if (!MbotHardwareDriver.isUsbSupported()) {
+      throw new Error('Web Serial is only available in Chrome or on a Chromebook over HTTPS/localhost.');
+    }
+    await this.disconnect();
+
+    const navSerial = (navigator as unknown as {
+      serial: { requestPort: (opts?: object) => Promise<WebSerialPort> };
+    }).serial;
+
+    // Show all serial ports so CH340, FTDI, or CP210x mBot cables all appear clearly
+    const port = await navSerial.requestPort();
+    await port.open({ baudRate: 115200 });
+
+    this.serialPort = port;
+    this.rxBuffer = [];
+    this.setMode('usb', 'USB Cable (115200)');
+    this.startSerialReadLoop();
+    this.startSensorPolling();
+
+    // Friendly hello chime + green blink on real mBot!
+    await this.setLeds('both', { r: 60, g: 230, b: 140 });
+    await this.playTone(523, 120);
+  }
+
+  public async connectBluetooth(): Promise<void> {
+    if (!MbotHardwareDriver.isBluetoothSupported()) {
+      throw new Error('Web Bluetooth is not enabled in this browser. On Chromebook, make sure Bluetooth is switched On.');
+    }
+    await this.disconnect();
+
+    const navBle = (navigator as unknown as {
+      bluetooth: { requestDevice: (opts: object) => Promise<WebBluetoothDevice> };
+    }).bluetooth;
+
+    const SERVICE_FFE0 = '0000ffe0-0000-1000-8000-00805f9b34fb';
+    const SERVICE_FFE1 = '0000ffe1-0000-1000-8000-00805f9b34fb';
+
+    const device = await navBle.requestDevice({
+      filters: [
+        { services: [SERVICE_FFE0] },
+        { namePrefix: 'Makeblock' },
+        { namePrefix: 'mBot' },
+      ],
+      optionalServices: [SERVICE_FFE0, SERVICE_FFE1],
+    });
+
+    if (!device.gatt) {
+      throw new Error('Selected Bluetooth device does not support BLE GATT.');
+    }
+
+    const server = await device.gatt.connect();
+    let service: WebBluetoothService;
+    try {
+      service = await server.getPrimaryService(SERVICE_FFE0);
+    } catch {
+      const services = await server.getPrimaryServices();
+      if (!services.length) {
+        throw new Error('Could not find Makeblock BLE UART service (0xFFE0) on this mBot.');
+      }
+      service = services[0];
+    }
+
+    const chars = await service.getCharacteristics();
+    let txChar: WebBluetoothCharacteristic | null = null;
+    let rxChar: WebBluetoothCharacteristic | null = null;
+
+    for (const c of chars) {
+      if (c.uuid.includes('ffe3') && (c.properties.writeWithoutResponse || c.properties.write)) {
+        txChar = c;
+      }
+      if (c.uuid.includes('ffe2') && c.properties.notify) {
+        rxChar = c;
+      }
+    }
+    // Fallback for HM-10 single-characteristic BLE modules (0xFFE1 handles both write + notify)
+    for (const c of chars) {
+      if (!txChar && (c.properties.writeWithoutResponse || c.properties.write)) {
+        txChar = c;
+      }
+      if (!rxChar && c.properties.notify) {
+        rxChar = c;
+      }
+    }
+
+    if (!txChar) {
+      throw new Error('Found mBot Bluetooth service, but no writable UART characteristic.');
+    }
+
+    if (rxChar) {
+      await rxChar.startNotifications();
+      rxChar.addEventListener('characteristicvaluechanged', (ev: Event) => {
+        const target = ev.target as unknown as { value?: DataView };
+        if (target?.value) {
+          const bytes = new Uint8Array(
+            target.value.buffer,
+            target.value.byteOffset,
+            target.value.byteLength
+          );
+          this.handleIncomingBytes(bytes);
+        }
+      });
+    }
+
+    device.addEventListener('gattserverdisconnected', () => {
+      this.cleanupDisconnected();
+    });
+
+    this.bleDevice = device;
+    this.bleTxChar = txChar;
+    this.rxBuffer = [];
+    this.setMode('bluetooth', device.name || 'mBot Bluetooth');
+    this.startSensorPolling();
+
+    await this.setLeds('both', { r: 124, g: 104, b: 216 });
+    await this.playTone(659, 120);
+  }
+
+  public async disconnect(): Promise<void> {
+    this.stopSensorPolling();
+    try {
+      if (this.mode !== 'disconnected') {
+        await this.stopAll();
+      }
+    } catch {
+      // ignore on disconnect
+    }
+
+    if (this.serialReader) {
+      try {
+        await this.serialReader.cancel();
+      } catch {
+        // ignore
+      }
+      this.serialReader = null;
+    }
+    if (this.serialPort) {
+      try {
+        await this.serialPort.close();
+      } catch {
+        // ignore
+      }
+      this.serialPort = null;
+    }
+    if (this.bleDevice?.gatt?.connected) {
+      try {
+        this.bleDevice.gatt.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    this.cleanupDisconnected();
+  }
+
+  private cleanupDisconnected(): void {
+    this.stopSensorPolling();
+    this.bleDevice = null;
+    this.bleTxChar = null;
+    this.serialPort = null;
+    this.serialReader = null;
+    this.setMode('disconnected', '');
+  }
+
+  private setMode(mode: ConnectionMode, label: string): void {
+    this.mode = mode;
+    this.deviceLabel = label;
+    this.onConnectionCallback?.(mode, label);
+  }
+
+  private async startSerialReadLoop(): Promise<void> {
+    const port = this.serialPort;
+    if (!port?.readable) return;
+    const reader = port.readable.getReader();
+    this.serialReader = reader;
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          this.handleIncomingBytes(value);
+        }
+      }
+    } catch {
+      // USB unplugged or closed
+    } finally {
+      try {
+        reader.releaseLock();
+      } catch {
+        // ignore
+      }
+      if (this.mode === 'usb') {
+        this.cleanupDisconnected();
+      }
+    }
+  }
+
+  private handleIncomingBytes(chunk: Uint8Array): void {
+    for (let i = 0; i < chunk.length; i++) {
+      this.rxBuffer.push(chunk[i]);
+    }
+    if (this.rxBuffer.length > 256) {
+      this.rxBuffer = this.rxBuffer.slice(-128);
+    }
+
+    // Parse Makeblock frames: [0xFF, 0x55, idx, dataType, ...payload, 0x0D, 0x0A]
+    // Note: callOK() sends [0xFF, 0x55, 0x0D, 0x0A]
+    while (this.rxBuffer.length >= 4) {
+      const headIdx = this.rxBuffer.findIndex(
+        (b, i) => b === 0xff && this.rxBuffer[i + 1] === 0x55
+      );
+      if (headIdx === -1) {
+        // Keep trailing 0xFF in case 0x55 arrives next
+        const last = this.rxBuffer[this.rxBuffer.length - 1];
+        this.rxBuffer = last === 0xff ? [0xff] : [];
+        return;
+      }
+      if (headIdx > 0) {
+        this.rxBuffer.splice(0, headIdx);
+      }
+      if (this.rxBuffer.length < 4) return;
+
+      // Check for callOK: FF 55 0D 0A
+      if (this.rxBuffer[2] === 0x0d && this.rxBuffer[3] === 0x0a) {
+        this.rxBuffer.splice(0, 4);
+        continue;
+      }
+
+      const idx = this.rxBuffer[2];
+      const dataType = this.rxBuffer[3];
+
+      if (dataType === 1) {
+        // 1-byte value: FF 55 idx 01 val 0D 0A (7 bytes)
+        if (this.rxBuffer.length < 7) return;
+        const val = this.rxBuffer[4];
+        this.rxBuffer.splice(0, 7);
+        if (idx === IDX_BUTTON_PUSH) {
+          this.onSensorCallback?.({ buttonPressed: val === 1 });
+        }
+      } else if (dataType === 2) {
+        // 4-byte IEEE-754 float: FF 55 idx 02 b0 b1 b2 b3 0D 0A (10 bytes)
+        if (this.rxBuffer.length < 10) return;
+        const floatBytes = new Uint8Array(this.rxBuffer.slice(4, 8));
+        const value = new DataView(floatBytes.buffer).getFloat32(0, true);
+        this.rxBuffer.splice(0, 10);
+
+        if (Number.isFinite(value)) {
+          if (idx === IDX_ULTRASONIC) {
+            const cm = Math.max(2, Math.min(400, Math.round(value * 10) / 10));
+            this.onSensorCallback?.({ ultrasonicCm: cm });
+          } else if (idx === IDX_LINE) {
+            this.onSensorCallback?.({ lineValue: Math.round(value) & 0x03 });
+          } else if (idx === IDX_LIGHT) {
+            this.onSensorCallback?.({
+              lightLevel: Math.max(0, Math.min(1023, Math.round(value))),
+            });
+          }
+        }
+      } else {
+        // Unknown packet type — consume header and resync
+        this.rxBuffer.splice(0, 2);
+      }
+    }
+  }
+
+  private enqueuePacket(packet: Uint8Array): Promise<void> {
+    if (this.mode === 'disconnected') return Promise.resolve();
+    this.writeChain = this.writeChain
+      .then(async () => {
+        if (this.mode === 'usb' && this.serialPort?.writable) {
+          const writer = this.serialPort.writable.getWriter();
+          try {
+            await writer.write(packet);
+          } finally {
+            writer.releaseLock();
+          }
+        } else if (this.mode === 'bluetooth' && this.bleTxChar) {
+          // BLE UART MTU is safely 20 bytes; all our packets are <= 12 bytes
+          if (
+            this.bleTxChar.properties.writeWithoutResponse &&
+            this.bleTxChar.writeValueWithoutResponse
+          ) {
+            await this.bleTxChar.writeValueWithoutResponse(packet);
+          } else if (this.bleTxChar.writeValue) {
+            await this.bleTxChar.writeValue(packet);
+          }
+        }
+      })
+      .catch(() => {
+        // Ignore transient write errors so queue never stalls
+      });
+    return this.writeChain;
+  }
+
+  private startSensorPolling(): void {
+    this.stopSensorPolling();
+    this.pollTimer = window.setInterval(() => {
+      if (this.mode === 'disconnected') return;
+      const cal = this.calibration;
+      const step = this.pollStep++ % 3;
+      if (step === 0) {
+        void this.requestSensor(IDX_ULTRASONIC, DEV_ULTRASONIC, cal.ultrasonicPort);
+      } else if (step === 1) {
+        void this.requestSensor(IDX_LINE, DEV_LINEFOLLOWER, cal.linePort);
+      } else {
+        void this.requestSensor(IDX_LIGHT, DEV_LIGHT, cal.lightPort);
+      }
+    }, 240);
+  }
+
+  private stopSensorPolling(): void {
+    if (this.pollTimer !== null) {
+      window.clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  public requestSensor(idx: number, device: number, port: number): Promise<void> {
+    // ff 55 04 idx 01 device port
+    return this.enqueuePacket(new Uint8Array([0xff, 0x55, 0x04, idx, ACT_GET, device, port]));
+  }
+
+  public setMotors(leftLogical: number, rightLogical: number): Promise<void> {
+    const cal = this.calibration;
+    let l = cal.invertLeft ? -leftLogical : leftLogical;
+    let r = cal.invertRight ? -rightLogical : rightLogical;
+    if (cal.swapMotors) {
+      const tmp = l;
+      l = r;
+      r = tmp;
+    }
+    // On physical mCore chassis, M1 (left motor) is mounted mirrored so -speed = forward
+    const m1Physical = -l;
+    const m2Physical = r;
+    const [lLo, lHi] = int16Bytes(m1Physical);
+    const [rLo, rHi] = int16Bytes(m2Physical);
+    return this.enqueuePacket(
+      new Uint8Array([0xff, 0x55, 0x07, 0x00, ACT_RUN, DEV_JOYSTICK, lLo, lHi, rLo, rHi])
+    );
+  }
+
+  public setLeds(side: 'both' | 'left' | 'right', color: RgbColor): Promise<void> {
+    // On mCore (PORT_7, SLOT_2), idx 0 = both, idx 2 = left LED, idx 1 = right LED
+    const idx = side === 'both' ? 0 : side === 'left' ? 2 : 1;
+    return this.enqueuePacket(
+      new Uint8Array([
+        0xff,
+        0x55,
+        0x09,
+        0x00,
+        ACT_RUN,
+        DEV_RGBLED,
+        0x07,
+        0x02,
+        idx,
+        color.r & 0xff,
+        color.g & 0xff,
+        color.b & 0xff,
+      ])
+    );
+  }
+
+  public playTone(hz: number, durationMs: number): Promise<void> {
+    const [hzLo, hzHi] = uint16Bytes(hz);
+    const [durLo, durHi] = uint16Bytes(durationMs);
+    return this.enqueuePacket(
+      new Uint8Array([0xff, 0x55, 0x07, 0x00, ACT_RUN, DEV_TONE, hzLo, hzHi, durLo, durHi])
+    );
+  }
+
+  public async stopAll(): Promise<void> {
+    await this.setMotors(0, 0);
+    await this.playTone(0, 0);
+  }
+}

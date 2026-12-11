@@ -1,0 +1,16 @@
+{
+  "name": "Ilse's mBot Robotics Clubhouse",
+  "short_name": "Ilse's mBot",
+  "description": "Ilse's Makeblock mBot coding quests, live sensor cockpit, and robot pet lab with Chicky, Enid, Octy, and Lamby!",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fff9f2",
+  "theme_color": "#7c68d8",
+  "icons": [
+    {
+      "src": "./toys/all-four-friends.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

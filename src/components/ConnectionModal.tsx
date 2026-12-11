@@ -1,0 +1,284 @@
+import React, { useState } from 'react';
+import { Bluetooth, CheckCircle2, Settings, Usb, Wrench, X } from 'lucide-react';
+import { MbotHardwareDriver } from '../lib/mbotHardware';
+import type { ConnectionMode, MbotCalibration } from '../types';
+
+interface ConnectionModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  hardware: MbotHardwareDriver;
+  connectionMode: ConnectionMode;
+  deviceLabel: string;
+  calibration: MbotCalibration;
+  onUpdateCalibration: (patch: Partial<MbotCalibration>) => void;
+}
+
+export const ConnectionModal: React.FC<ConnectionModalProps> = ({
+  isOpen,
+  onClose,
+  hardware,
+  connectionMode,
+  deviceLabel,
+  calibration,
+  onUpdateCalibration,
+}) => {
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'usb' | 'ble' | null>(null);
+  const [showParentSettings, setShowParentSettings] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleUsb = async () => {
+    setErrorMsg(null);
+    setBusy('usb');
+    try {
+      await hardware.connectUsb();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/cancelled|chosen/i.test(msg)) {
+        setErrorMsg(msg);
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleBluetooth = async () => {
+    setErrorMsg(null);
+    setBusy('ble');
+    try {
+      await hardware.connectBluetooth();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/cancelled|chosen/i.test(msg)) {
+        setErrorMsg(msg);
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const testForwardPulse = async () => {
+    if (connectionMode === 'disconnected') return;
+    await hardware.setMotors(140, 140);
+    window.setTimeout(() => {
+      void hardware.setMotors(0, 0);
+    }, 550);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl border-2 border-[#eee6dc] max-w-xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2.5">
+            <img
+              src="./toys/octy.gif"
+              alt="Octy"
+              className="w-12 h-12 rounded-2xl bg-[#f3f0ff] p-1"
+            />
+            <div>
+              <h2 className="text-xl font-black text-[#25304a]">
+                Connect {calibration.botName} on Chromebook
+              </h2>
+              <p className="text-xs font-bold text-[#6d7891]">
+                Works wirelessly over Bluetooth OR plugged in with the USB cable!
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-full bg-[#f8f5f0] hover:bg-[#eee6dc] text-[#25304a]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Active Connection Status */}
+        {connectionMode !== 'disconnected' && (
+          <div className="mb-4 rounded-2xl bg-[#e6faf3] border-2 border-[#34d399] p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2 text-sm font-black text-[#065f46]">
+              <CheckCircle2 className="w-5 h-5 text-[#10b981]" />
+              <span>
+                Connected via {connectionMode === 'bluetooth' ? 'Bluetooth' : 'USB Cable'} ({deviceLabel})
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={testForwardPulse}
+                className="px-3 py-1.5 rounded-xl bg-white text-[#065f46] border border-[#34d399] text-xs font-extrabold"
+              >
+                🚗 Test Forward Bump
+              </button>
+              <button
+                type="button"
+                onClick={() => hardware.disconnect()}
+                className="px-3 py-1.5 rounded-xl bg-[#fee2e2] text-[#b91c1c] text-xs font-extrabold"
+              >
+                Disconnect
+              </button>
+            </div>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="mb-4 rounded-2xl bg-[#fff1f2] border-2 border-[#fda4af] p-3 text-xs font-bold text-[#be123c]">
+            ⚠️ {errorMsg}
+          </div>
+        )}
+
+        {/* Two Big Chromebook Connection Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={handleBluetooth}
+            className="rounded-3xl border-2 border-[#c4b5fd] bg-[#f7f5ff] hover:bg-[#ede8ff] p-4 text-left flex flex-col justify-between gap-3 transition"
+          >
+            <div className="w-11 h-11 rounded-2xl bg-[#7c68d8] text-white flex items-center justify-center">
+              <Bluetooth className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="font-black text-base text-[#25304a]">
+                {busy === 'ble' ? 'Searching Bluetooth...' : '1. Wireless Bluetooth'}
+              </div>
+              <p className="text-xs font-bold text-[#6d7891] mt-1 leading-relaxed">
+                Switch mBot ON (blue LED on Bluetooth module blinks), click here, and pick{' '}
+                <strong>Makeblock_LE</strong> or <strong>mBot</strong>.
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={handleUsb}
+            className="rounded-3xl border-2 border-[#9bc9f5] bg-[#eef7ff] hover:bg-[#dfeeff] p-4 text-left flex flex-col justify-between gap-3 transition"
+          >
+            <div className="w-11 h-11 rounded-2xl bg-[#3898ec] text-white flex items-center justify-center">
+              <Usb className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="font-black text-base text-[#25304a]">
+                {busy === 'usb' ? 'Opening USB Port...' : '2. USB Cable'}
+              </div>
+              <p className="text-xs font-bold text-[#6d7891] mt-1 leading-relaxed">
+                Plug the USB cable into your Chromebook, turn mBot&apos;s power switch ON for motors, and choose{' '}
+                <strong>USB2.0-Serial</strong>.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {/* Expandable Parent & Firmware Helper */}
+        <div className="border-t border-[#eee6dc] pt-3">
+          <button
+            type="button"
+            onClick={() => setShowParentSettings((s) => !s)}
+            className="text-xs font-extrabold text-[#5643c7] flex items-center gap-1.5 hover:underline"
+          >
+            <Settings className="w-4 h-4" />
+            {showParentSettings
+              ? 'Hide Parent Setup, Wheel Direction Fix & Firmware Tips'
+              : 'Parent Corner: Wheel Direction Calibration, Sensor Ports & Firmware Help'}
+          </button>
+
+          {showParentSettings && (
+            <div className="mt-3 rounded-2xl bg-[#fbf8f4] border border-[#e5dcd2] p-4 flex flex-col gap-3 text-xs">
+              <div>
+                <h4 className="font-black text-[#25304a] flex items-center gap-1.5 mb-1.5">
+                  <Wrench className="w-3.5 h-3.5 text-[#7c68d8]" />
+                  Wheel Wiring Calibration (if mBot spins or reverses instead of driving forward)
+                </h4>
+                <div className="flex items-center gap-3 flex-wrap font-bold text-[#25304a]">
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={calibration.swapMotors}
+                      onChange={(e) => onUpdateCalibration({ swapMotors: e.target.checked })}
+                    />
+                    Swap M1 / M2 Ports
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={calibration.invertLeft}
+                      onChange={(e) => onUpdateCalibration({ invertLeft: e.target.checked })}
+                    />
+                    Flip Left Wheel
+                  </label>
+                  <label className="flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={calibration.invertRight}
+                      onChange={(e) => onUpdateCalibration({ invertRight: e.target.checked })}
+                    />
+                    Flip Right Wheel
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[#ebe2d8]">
+                <label className="font-bold text-[#25304a] flex flex-col gap-1">
+                  Commander Name
+                  <input
+                    type="text"
+                    value={calibration.commanderName}
+                    onChange={(e) =>
+                      onUpdateCalibration({ commanderName: e.target.value || 'Ilse' })
+                    }
+                    className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
+                  />
+                </label>
+                <label className="font-bold text-[#25304a] flex flex-col gap-1">
+                  Ultrasonic Port
+                  <select
+                    value={calibration.ultrasonicPort}
+                    onChange={(e) =>
+                      onUpdateCalibration({ ultrasonicPort: Number(e.target.value) })
+                    }
+                    className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
+                  >
+                    {[1, 2, 3, 4].map((p) => (
+                      <option key={p} value={p}>
+                        Port {p} {p === 3 ? '(Standard)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="font-bold text-[#25304a] flex flex-col gap-1">
+                  Line Sensor Port
+                  <select
+                    value={calibration.linePort}
+                    onChange={(e) =>
+                      onUpdateCalibration({ linePort: Number(e.target.value) })
+                    }
+                    className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
+                  >
+                    {[1, 2, 3, 4].map((p) => (
+                      <option key={p} value={p}>
+                        Port {p} {p === 2 ? '(Standard)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <div className="pt-2 border-t border-[#ebe2d8] text-[#4b5563] leading-relaxed">
+                <strong className="text-[#25304a]">💡 Important Firmware Tip:</strong> Live USB &amp;
+                Bluetooth control talks to Makeblock&apos;s standard <strong>Online Firmware</strong>{' '}
+                (v06.01.107+). If mBot connects here but doesn&apos;t respond (for instance, if a standalone
+                uploaded sketch replaced its firmware), plug mBot in via USB once at{' '}
+                <span className="font-mono text-[#5643c7]">ide.mblock.cc</span>, select{' '}
+                <strong>mBot → Setting → Update Firmware (Online Firmware)</strong>, and from then on both
+                USB and wireless Bluetooth will work immediately here!
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

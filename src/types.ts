@@ -1,0 +1,188 @@
+export type ToyFriendId = 'chicky' | 'enid' | 'octy' | 'lamby';
+
+export interface ToyFriend {
+  id: ToyFriendId;
+  name: string;
+  emoji: string;
+  role: string;
+  color: string;
+  softBg: string;
+  gif: string;
+  pose: string;
+  celebration: string;
+  cheer: string;
+}
+
+export type ConnectionMode = 'disconnected' | 'usb' | 'bluetooth';
+
+export interface MbotCalibration {
+  botName: string;
+  commanderName: string;
+  chassisColor: 'blue' | 'pink';
+  botHat: string;
+  swapMotors: boolean;
+  invertLeft: boolean;
+  invertRight: boolean;
+  ultrasonicPort: number; // default 3
+  linePort: number;       // default 2
+  lightPort: number;      // default 6 (onboard)
+  simAudio: boolean;
+  voiceEnabled: boolean;
+}
+
+export interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+export interface ArenaToyProp {
+  id: ToyFriendId;
+  x: number; // 0..400 arena coords
+  y: number; // 0..320 arena coords
+}
+
+export interface LiveBotState {
+  // Actuators
+  leftSpeed: number;   // -255..255
+  rightSpeed: number;  // -255..255
+  leftLed: RgbColor;
+  rightLed: RgbColor;
+  buzzerHz: number;
+  // Sensors (either from real hardware when connected, or virtual arena when offline)
+  ultrasonicCm: number; // 2..400 cm
+  lineValue: number;    // 0: both black, 1: left black, 2: right black, 3: both white
+  lightLevel: number;   // 0..1023
+  buttonPressed: boolean;
+  // 2D Virtual Arena pose
+  x: number;            // 0..400
+  y: number;            // 0..320
+  angleDeg: number;     // 0 = facing right, -90 = facing up
+  trail: Array<{ x: number; y: number; color: string }>;
+}
+
+export type BlockKind =
+  | 'move'
+  | 'turn'
+  | 'stop'
+  | 'led'
+  | 'ledOff'
+  | 'note'
+  | 'sfx'
+  | 'wait'
+  | 'repeat'
+  | 'driveUntil'
+  | 'ifSensor';
+
+export type MoveDirection = 'forward' | 'backward';
+export type TurnDirection = 'left' | 'right' | 'spin';
+export type SpeedPreset = 'gentle' | 'normal' | 'turbo';
+export type LedSide = 'both' | 'left' | 'right';
+export type SfxKind = 'happyChirp' | 'siren' | 'victory' | 'bark' | 'lullaby' | 'boop';
+export type SensorCondition =
+  | 'obstacleNear'
+  | 'pathClear'
+  | 'onBlackLine'
+  | 'darkRoom'
+  | 'brightRoom';
+
+export interface BlockItem {
+  id: string;
+  kind: BlockKind;
+  // Move / Turn
+  moveDir?: MoveDirection;
+  turnDir?: TurnDirection;
+  speed?: SpeedPreset;
+  seconds?: number;
+  // LED
+  ledSide?: LedSide;
+  colorHex?: string;
+  colorName?: string;
+  // Sound
+  noteName?: string;
+  beats?: number;
+  sfx?: SfxKind;
+  // Loops & Sensors
+  repeatCount?: number;
+  condition?: SensorCondition;
+  distanceThresholdCm?: number;
+  children?: BlockItem[];
+}
+
+export interface MissionCheckSummary {
+  usedBlockKinds: BlockKind[];
+  totalTopBlocks: number;
+  allFlattenedBlocks: BlockItem[];
+  ledColorsUsed: Set<string>;
+  leftRightSplitUsed: boolean;
+  notesPlayed: number;
+  sfxPlayed: Set<SfxKind>;
+  maxRepeatCount: number;
+  usedNestedLoop: boolean;
+  usedSensorCondition: Set<SensorCondition>;
+  distanceTravelledCm: number;
+  totalTurnDegrees: number;
+  stoppedNearToy: boolean;
+  stoppedOnBlackLine: boolean;
+}
+
+export interface Mission {
+  id: string;
+  worldId: number;
+  order: number;
+  title: string;
+  host: ToyFriendId;
+  starsReward: number;
+  story: string;
+  goalText: string;
+  floorTip: string; // Real-world living room challenge with her toys & mBot!
+  hint: string;
+  arenaSetup: {
+    roomDark?: boolean;
+    showBlackTrack?: 'none' | 'lineEdge' | 'ovalTrack';
+    toyProps: ArenaToyProp[];
+    startX?: number;
+    startY?: number;
+    startAngleDeg?: number;
+  };
+  starterBlocks: BlockItem[];
+  evaluate: (summary: MissionCheckSummary) => { passed: boolean; feedback: string };
+}
+
+export interface WorldDef {
+  id: number;
+  title: string;
+  subtitle: string;
+  icon: string;
+  host: ToyFriendId;
+  badgeColor: string;
+  conceptTag: string;
+}
+
+export interface SavedInvention {
+  id: string;
+  title: string;
+  createdAt: string;
+  host: ToyFriendId;
+  blocks: BlockItem[];
+}
+
+export interface StickerBadge {
+  id: string;
+  name: string;
+  icon: string;
+  friend: ToyFriendId;
+  description: string;
+  quote: string;
+  unlockCheck: (profile: UserProgress) => boolean;
+}
+
+export interface UserProgress {
+  stars: number;
+  completedMissionIds: string[];
+  savedInventions: SavedInvention[];
+  petHappiness: number;
+  cockpitVisits: number;
+  realBotConnectedEver: boolean;
+  unlockedHats: string[];
+}
