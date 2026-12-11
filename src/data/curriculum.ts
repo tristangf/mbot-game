@@ -1,3 +1,4 @@
+import { NOTE_FREQUENCIES } from '../lib/soundAndSpeech';
 import type { BlockItem, Mission, StickerBadge, ToyFriend, ToyFriendId, WorldDef } from '../types';
 
 export const TOY_FRIENDS: Record<ToyFriendId, ToyFriend> = {
@@ -11,7 +12,7 @@ export const TOY_FRIENDS: Record<ToyFriendId, ToyFriend> = {
     gif: './toys/chicky.gif',
     pose: './toys/poses/chicky-pose-1.png',
     celebration: './toys/celebrations/chicky-correct.svg',
-    cheer: 'Chirp-hooray, Ilse! That sequence sparkled!',
+    cheer: 'Chirp-hooray, Ilse! That melody and sequence sparkled!',
   },
   enid: {
     id: 'enid',
@@ -29,13 +30,13 @@ export const TOY_FRIENDS: Record<ToyFriendId, ToyFriend> = {
     id: 'octy',
     name: 'Octy',
     emoji: '🐙',
-    role: 'Super Senses Scientist',
+    role: 'Music & Senses Scientist',
     color: '#7c68d8',
     softBg: '#f3f0ff',
     gif: './toys/octy.gif',
     pose: './toys/poses/octy-pose-1.png',
     celebration: './toys/celebrations/octy-correct.svg',
-    cheer: 'Eight tentacles up! Your robot sensors are super smart!',
+    cheer: 'Eight tentacles up! Your robot music and sensors are super smart!',
   },
   lamby: {
     id: 'lamby',
@@ -47,7 +48,7 @@ export const TOY_FRIENDS: Record<ToyFriendId, ToyFriend> = {
     gif: './toys/lamby.gif',
     pose: './toys/poses/lamby-pose-1.png',
     celebration: './toys/celebrations/lamby-correct.svg',
-    cheer: 'Baa-rilliant rescue, Ilse! Everyone is safe and cosy!',
+    cheer: 'Baa-rilliant work, Ilse! Everyone is safe, cosy, and singing!',
   },
 };
 
@@ -61,47 +62,56 @@ export const FRIEND_LIST: ToyFriend[] = [
 export const WORLDS: WorldDef[] = [
   {
     id: 1,
-    title: "Chicky's Light & Music Disco",
-    subtitle: 'Mix glowing LED colours, compose tunes & dance on beat',
-    icon: '🎵',
+    title: "Chicky's Light & Disco Studio",
+    subtitle: 'Mix glowing Left & Right LEDs, traffic lights, sirens & dance spins',
+    icon: '🌈',
     host: 'chicky',
     badgeColor: '#ffd36e',
     conceptTag: 'Sequencing & Timing',
   },
   {
     id: 2,
+    title: "Octy & Chicky's Robot Music Band",
+    subtitle: 'Play real songs on mBot’s buzzer, use musical loops & march on beat!',
+    icon: '🎹',
+    host: 'octy',
+    badgeColor: '#f9a8d4',
+    conceptTag: 'Melodies, Rhythm & Musical Loops',
+  },
+  {
+    id: 3,
     title: "Enid's Precision Pilot Track",
-    subtitle: 'Master turns, right-angle shapes, loops & toy slaloms',
+    subtitle: 'Master squares, triangles, reversing beepers & toy slaloms',
     icon: '🏁',
     host: 'enid',
     badgeColor: '#ffb3c4',
     conceptTag: 'Loops & Spatial Maths',
   },
   {
-    id: 3,
+    id: 4,
     title: "Octy's Super Senses Lab",
-    subtitle: 'Use ultrasonic eyes & light sensors to make smart choices',
+    subtitle: 'Ultrasonic eyes, magic hands-free Theremin music & night-light sensors',
     icon: '👀',
     host: 'octy',
     badgeColor: '#d4c9ff',
     conceptTag: 'Sensors & If Decisions',
   },
   {
-    id: 4,
+    id: 5,
     title: "Lamby's Smart Rescue Rangers",
-    subtitle: 'Spot black tape lava & rescue toy friends autonomously',
+    subtitle: 'Brake on black tape lava, run siren ambulances & rescue plushies',
     icon: '🛟',
     host: 'lamby',
     badgeColor: '#a9dfc5',
     conceptTag: 'Autonomous Robotics',
   },
   {
-    id: 5,
-    title: "All-Friends Inventor Showcase",
-    subtitle: 'Magic Force-Hand tricks, parades & grand robot shows',
+    id: 6,
+    title: 'All-Friends Grand Concert Stage',
+    subtitle: 'Force-hand magic, musical chairs party game & grand robot concerts',
     icon: '🌟',
-    host: 'octy',
-    badgeColor: '#fbcfe8',
+    host: 'chicky',
+    badgeColor: '#fde68a',
     conceptTag: 'Creative Mastery',
   },
 ];
@@ -120,8 +130,45 @@ export function cloneBlocks(items: BlockItem[]): BlockItem[] {
   }));
 }
 
+function sheetNotes(keys: string[]): Array<{ note: string; label: string; color: string }> {
+  return keys.map((k) => ({
+    note: k,
+    label: NOTE_FREQUENCIES[k]?.shortLabel || k,
+    color: NOTE_FREQUENCIES[k]?.color || '#f46b87',
+  }));
+}
+
+function checkExactMelodyStart(
+  played: string[],
+  target: string[]
+): { ok: boolean; mismatchIndex: number } {
+  if (played.length < target.length) {
+    return { ok: false, mismatchIndex: played.length };
+  }
+  // Check sliding window so extra intro/outro notes still pass!
+  for (let offset = 0; offset <= played.length - target.length; offset++) {
+    let allMatch = true;
+    for (let i = 0; i < target.length; i++) {
+      if (played[offset + i] !== target[i]) {
+        allMatch = false;
+        break;
+      }
+    }
+    if (allMatch) return { ok: true, mismatchIndex: -1 };
+  }
+  // Find first mismatch from position 0 for helpful hint
+  for (let i = 0; i < target.length; i++) {
+    if (played[i] !== target[i]) {
+      return { ok: false, mismatchIndex: i };
+    }
+  }
+  return { ok: false, mismatchIndex: 0 };
+}
+
 export const MISSIONS: Mission[] = [
-  // ================= WORLD 1: CHICKY'S LIGHT & MUSIC DISCO =================
+  // =========================================================================
+  // WORLD 1: CHICKY'S LIGHT & DISCO STUDIO (5 Missions)
+  // =========================================================================
   {
     id: 'w1-m1',
     worldId: 1,
@@ -155,7 +202,7 @@ export const MISSIONS: Mission[] = [
       if (s.notesPlayed === 0 && s.sfxPlayed.size === 0) {
         return {
           passed: false,
-          feedback: 'Lovely lights! Now add a Musical Note or Sound Effect block at the end for Chicky.',
+          feedback: 'Lovely lights! Now add a Note, Song, or Sound Effect block at the end for Chicky.',
         };
       }
       return {
@@ -210,18 +257,71 @@ export const MISSIONS: Mission[] = [
     },
   },
   {
-    id: 'w1-m3',
+    id: 'w1-m5',
     worldId: 1,
     order: 3,
-    title: "Chicky's 4-Note Melody",
+    title: 'Grand Prix Traffic-Light Start!',
+    host: 'enid',
+    starsReward: 12,
+    isMusicQuest: true,
+    sheetMusicGuide: sheetNotes(['C4', 'C4', 'C5']),
+    story:
+      'Ready, Steady, GO! Like a real Mario Kart race countdown, flash Fire Red + Low Do, Wait, Sunny Gold + Low Do, Wait, Emerald Green + High Do!, and zoom forward!',
+    goalText: 'Flash 3 colours (Red, Gold, Green), play 3 countdown notes, and Drive Forward!',
+    floorTip:
+      'Line up Enid beside mBot at a starting line on the carpet and race when the Green light + High Do beeps!',
+    hint: 'Red Light → Note Do (C4) → Gold Light → Note Do (C4) → Emerald Light → High Do (C5) → Drive Forward!',
+    arenaSetup: {
+      toyProps: [{ id: 'enid', x: 110, y: 225 }],
+      startX: 110,
+      startY: 150,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+      { id: 's2', kind: 'note', noteName: 'C4', beats: 0.5 },
+      { id: 's3', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+      { id: 's4', kind: 'note', noteName: 'C4', beats: 0.5 },
+    ],
+    evaluate: (s) => {
+      if (s.ledColorsUsed.size < 3) {
+        return {
+          passed: false,
+          feedback: 'Add the 3rd traffic-light colour (Emerald Green) before zooming off!',
+        };
+      }
+      if (s.notesPlayed < 3) {
+        return {
+          passed: false,
+          feedback: 'Play 3 countdown beep notes (try High Do for GO!) before driving!',
+        };
+      }
+      if (s.distanceTravelledCm < 15) {
+        return {
+          passed: false,
+          feedback: 'Awesome traffic-light countdown! Now add a Drive Forward block to launch off the start line!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'BEEP… BEEP… BEEEEEP — GO! What a thrilling race start, Ilse!',
+      };
+    },
+  },
+  {
+    id: 'w1-m3',
+    worldId: 1,
+    order: 4,
+    title: "Chicky's First 4-Note Song",
     host: 'chicky',
     starsReward: 12,
+    isMusicQuest: true,
     story:
-      'Octy loves ukulele tunes and I love buzzer songs! Can you compose your very own song with at least 4 Musical Note blocks?',
+      'Octy loves ukulele tunes and I love buzzer songs! Before we join the Robot Music Band in World 2, compose your very own warm-up tune with at least 4 Musical Note blocks!',
     goalText: 'Play at least 4 Musical Note blocks to compose an original tune.',
     floorTip:
-      'Tap different notes (Do, Re, Mi, Sol, High Do!) to invent Ilse’s official Clubhouse theme tune!',
-    hint: 'Add 4 "Play Note" blocks from the Pink Sound drawer and pick your favourite notes!',
+      'Tap different colourful notes (Do, Re, Mi, Sol, High Do!) to invent Ilse’s official Clubhouse warm-up jingle!',
+    hint: 'Add 4 "Musical Note" blocks from the Pink Sounds drawer and tap any rainbow note pills you like!',
     arenaSetup: {
       toyProps: [
         { id: 'chicky', x: 250, y: 120 },
@@ -236,10 +336,10 @@ export const MISSIONS: Mission[] = [
       { id: 's2', kind: 'note', noteName: 'E4', beats: 0.5 },
     ],
     evaluate: (s) => {
-      if (s.notesPlayed < 4) {
+      if (s.notesSequence.length < 4) {
         return {
           passed: false,
-          feedback: `You played ${s.notesPlayed} note${s.notesPlayed === 1 ? '' : 's'} — add ${4 - s.notesPlayed} more Note blocks to finish your 4-note song!`,
+          feedback: `You played ${s.notesSequence.length} note${s.notesSequence.length === 1 ? '' : 's'} — add ${4 - s.notesSequence.length} more Musical Note blocks!`,
         };
       }
       return {
@@ -251,16 +351,17 @@ export const MISSIONS: Mission[] = [
   {
     id: 'w1-m4',
     worldId: 1,
-    order: 4,
+    order: 5,
     title: 'The Grand Disco Spin',
     host: 'chicky',
     starsReward: 15,
+    isMusicQuest: true,
     story:
-      'Time for the finale of World 1! All four friends want a Robot Dance Party: light up, drive forward or backward, do a Spin dance, and play music!',
-    goalText: 'Combine Lights + Drive + Turn/Spin + Sound in one routine!',
+      'Time for the finale of World 1! All four friends want a Robot Dance Party: light up, drive forward or backward, do a Spin dance, and play a Jukebox Song or notes!',
+    goalText: 'Combine Lights + Drive + Turn/Spin + Music/Sound in one routine!',
     floorTip:
       'Clear a little space on the floor, put Chicky, Enid, Octy, and Lamby in a circle around mBot, and run your dance on the real robot!',
-    hint: 'Make sure your program includes at least one Light block, one Drive block, one Turn/Spin block, and one Sound/Note block.',
+    hint: 'Include at least one Light block, one Drive block, one Turn/Spin block, and a Jukebox Song or Note block.',
     arenaSetup: {
       toyProps: [
         { id: 'chicky', x: 100, y: 80 },
@@ -280,12 +381,12 @@ export const MISSIONS: Mission[] = [
       const hasLight = s.ledColorsUsed.size >= 1;
       const hasMove = s.distanceTravelledCm >= 8;
       const hasTurn = s.totalTurnDegrees >= 60;
-      const hasSound = s.notesPlayed >= 1 || s.sfxPlayed.size >= 1;
+      const hasSound = s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1;
       if (!hasLight || !hasMove || !hasTurn || !hasSound) {
         return {
           passed: false,
           feedback:
-            'To make a full Disco Dance, include all 4 ingredients: a Light, a Forward/Back Drive, a Turn/Spin, and a Sound!',
+            'To make a full Disco Dance, include all 4 ingredients: a Light, a Forward/Back Drive, a Turn/Spin, and Music!',
         };
       }
       return {
@@ -295,10 +396,277 @@ export const MISSIONS: Mission[] = [
     },
   },
 
-  // ================= WORLD 2: ENID'S PRECISION PILOT TRACK =================
+  // =========================================================================
+  // WORLD 2: OCTY & CHICKY'S ROBOT MUSIC BAND (5 Dedicated Music Missions!)
+  // =========================================================================
+  {
+    id: 'music-m1',
+    worldId: 2,
+    order: 1,
+    title: "Lamby's Little Lamb Song!",
+    host: 'lamby',
+    starsReward: 15,
+    isMusicQuest: true,
+    sheetMusicGuide: sheetNotes(['E4', 'D4', 'C4', 'D4', 'E4', 'E4', 'E4']),
+    story:
+      'Baa-hello, Ilse! Did you know my favourite nursery rhyme only uses THREE notes (Mi, Re, and Do)? Follow the 7 colourful music pills below to play "Mary Had a Little Lamb" on mBot’s buzzer!',
+    goalText: 'Build the 7-note melody: Mi → Re → Do → Re → Mi → Mi → Mi!',
+    floorTip:
+      'Hold real Lamby up to dance on two legs while your real mBot plays her special theme song!',
+    hint: 'We started the first 3 notes (Mi, Re, Do) for you! Add 4 more Musical Note blocks: Re, Mi, Mi, Mi (make the last Mi "Long" for extra flair!).',
+    arenaSetup: {
+      toyProps: [{ id: 'lamby', x: 260, y: 160 }],
+      startX: 145,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'led', ledSide: 'both', colorHex: '#2dd4bf', colorName: 'Mint Green' },
+      { id: 's2', kind: 'note', noteName: 'E4', beats: 0.5 },
+      { id: 's3', kind: 'note', noteName: 'D4', beats: 0.5 },
+      { id: 's4', kind: 'note', noteName: 'C4', beats: 0.5 },
+    ],
+    evaluate: (s) => {
+      const target = ['E4', 'D4', 'C4', 'D4', 'E4', 'E4', 'E4'];
+      const check = checkExactMelodyStart(s.notesSequence, target);
+      if (!check.ok) {
+        const idx = check.mismatchIndex;
+        const wanted = NOTE_FREQUENCIES[target[idx]]?.label || target[idx];
+        return {
+          passed: false,
+          feedback:
+            s.notesSequence.length < target.length
+              ? `You have ${s.notesSequence.length} of 7 notes so far — next up is Note #${idx + 1}: ${wanted}!`
+              : `Close! Check Note #${idx + 1} — try ${wanted} to match Lamby's tune!`,
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🎵 Mary had a little Lamby! Every single note was pitch-perfect, Ilse!',
+      };
+    },
+  },
+  {
+    id: 'music-m2',
+    worldId: 2,
+    order: 2,
+    title: 'Twinkle Twinkle Starlight',
+    host: 'octy',
+    starsReward: 15,
+    isMusicQuest: true,
+    sheetMusicGuide: sheetNotes(['C4', 'C4', 'G4', 'G4', 'A4', 'A4', 'G4']),
+    story:
+      'Look up at the night sky through our Clubhouse telescope! Switch on glowing lights and play the 7 notes of "Twinkle, Twinkle, Little Star": Do, Do, Sol, Sol, La, La, Sol!',
+    goalText: 'Glow a starry Light colour and play: Do → Do → Sol → Sol → La → La → Sol!',
+    floorTip:
+      'Switch off the room light so mBot’s golden LED twinkles on the ceiling like a real star while playing!',
+    hint: 'We gave you Do, Do, Sol, Sol — add La (A4), La (A4), and a Long Sol (G4) at the end, plus a Light block!',
+    arenaSetup: {
+      roomDark: true,
+      toyProps: [
+        { id: 'octy', x: 265, y: 120 },
+        { id: 'lamby', x: 265, y: 205 },
+      ],
+      startX: 145,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+      { id: 's2', kind: 'note', noteName: 'C4', beats: 0.5 },
+      { id: 's3', kind: 'note', noteName: 'C4', beats: 0.5 },
+      { id: 's4', kind: 'note', noteName: 'G4', beats: 0.5 },
+      { id: 's5', kind: 'note', noteName: 'G4', beats: 0.5 },
+    ],
+    evaluate: (s) => {
+      const target = ['C4', 'C4', 'G4', 'G4', 'A4', 'A4', 'G4'];
+      const check = checkExactMelodyStart(s.notesSequence, target);
+      if (!check.ok) {
+        const idx = check.mismatchIndex;
+        const wanted = NOTE_FREQUENCIES[target[idx]]?.label || target[idx];
+        return {
+          passed: false,
+          feedback:
+            s.notesSequence.length < target.length
+              ? `Keep going! Add Note #${idx + 1}: ${wanted}!`
+              : `Check Note #${idx + 1} — change it to ${wanted} for Twinkle Twinkle!`,
+        };
+      }
+      if (s.ledColorsUsed.size === 0) {
+        return {
+          passed: false,
+          feedback: 'Beautiful melody! Add a Light block so your star twinkles too!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '⭐ Twinkle, twinkle, little mBot! Octy’s telescope spotted a superstar!',
+      };
+    },
+  },
+  {
+    id: 'music-m3',
+    worldId: 2,
+    order: 3,
+    title: 'Musical Loops: Brother Chicky!',
+    host: 'chicky',
+    starsReward: 15,
+    isMusicQuest: true,
+    sheetMusicGuide: sheetNotes(['C4', 'D4', 'E4', 'C4', 'C4', 'D4', 'E4', 'C4']),
+    story:
+      'Musicians use LOOPS too — they call them "repeat bars"! In "Are You Sleeping, Brother Chicky?" (Frère Jacques), the bar Do → Re → Mi → Do plays TWICE in a row. Use an orange Repeat 2 loop so 4 Note blocks play all 8 notes!',
+    goalText: 'Put Do → Re → Mi → Do INSIDE a Repeat (2 times) loop!',
+    floorTip:
+      'Sing along with mBot: "Are you sleep-ing, Are you sleep-ing, Bro-ther Chick-y!"',
+    hint: 'Tap "+ Add blocks inside here" on the Repeat 2 block and add Do (C4), Re (D4), Mi (E4), Do (C4) inside it!',
+    arenaSetup: {
+      toyProps: [{ id: 'chicky', x: 255, y: 160 }],
+      startX: 145,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'repeat',
+        repeatCount: 2,
+        children: [
+          { id: 's2', kind: 'note', noteName: 'C4', beats: 0.5 },
+          { id: 's3', kind: 'note', noteName: 'D4', beats: 0.5 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      if (s.maxRepeatCount < 2) {
+        return {
+          passed: false,
+          feedback: 'Use an orange Repeat 2 loop so you don’t have to write the bar twice!',
+        };
+      }
+      const target = ['C4', 'D4', 'E4', 'C4', 'C4', 'D4', 'E4', 'C4'];
+      const check = checkExactMelodyStart(s.notesSequence, target);
+      if (!check.ok) {
+        return {
+          passed: false,
+          feedback:
+            'Inside your Repeat 2 loop, place the 4 notes in order: Do (C4) → Re (D4) → Mi (E4) → Do (C4)!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🎶 Ding-dang-dong! You just coded a real musical repeat bar like a pro composer!',
+      };
+    },
+  },
+  {
+    id: 'music-m4',
+    worldId: 2,
+    order: 4,
+    title: 'The Ice-Cream Van Delivery!',
+    host: 'enid',
+    starsReward: 15,
+    isMusicQuest: true,
+    story:
+      'Ting-a-ling! Turn mBot into a rolling Ice-Cream Van for Enid and Lamby! Play the "🍦 Ice-Cream Van Jingle" (or any Jukebox Song!), drive up to your hungry customers, and flash sweet ice-cream colours!',
+    goalText: 'Use a Jukebox Song block (or 5+ Notes), Drive Forward to Enid & Lamby, and glow at least 2 colours!',
+    floorTip:
+      'Put a tiny paper cone or sticker on top of mBot and deliver pretend strawberry & mint ice creams across the floor!',
+    hint: 'Open the Pink Sounds drawer and tap "🎶 Jukebox Song" (pick Ice-Cream Van Jingle!), plus Drive Forward and 2 Light colours!',
+    arenaSetup: {
+      toyProps: [
+        { id: 'enid', x: 290, y: 120 },
+        { id: 'lamby', x: 290, y: 205 },
+      ],
+      startX: 95,
+      startY: 162,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'led', ledSide: 'left', colorHex: '#f46b87', colorName: 'Rose Pink' },
+      { id: 's2', kind: 'led', ledSide: 'right', colorHex: '#2dd4bf', colorName: 'Mint Green' },
+      { id: 's3', kind: 'song', song: 'iceCreamVan' },
+    ],
+    evaluate: (s) => {
+      if (s.songsPlayed.size === 0 && s.notesPlayed < 5) {
+        return {
+          passed: false,
+          feedback: 'Play the Ice-Cream Van Jingle from "🎶 Jukebox Song" (or at least 5 notes)!',
+        };
+      }
+      if (s.distanceTravelledCm < 20) {
+        return {
+          passed: false,
+          feedback: 'Yummy jingle! Now add a Drive Forward block so the Ice-Cream Van rolls up to Enid and Lamby!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🍦 Strawberry for Enid and Mint Choc-Chip for Lamby! Best ice-cream robot ever!',
+      };
+    },
+  },
+  {
+    id: 'music-m5',
+    worldId: 2,
+    order: 5,
+    title: 'Ode to Joy Marching Band!',
+    host: 'octy',
+    starsReward: 18,
+    isMusicQuest: true,
+    sheetMusicGuide: sheetNotes(['E4', 'E4', 'F4', 'G4', 'G4', 'F4', 'E4', 'D4']),
+    story:
+      'For our Band Finale, conduct Beethoven’s famous "Ode to Joy" (or use the Ode to Joy Jukebox block!) AND make mBot march & turn on the stage for all four buddies!',
+    goalText: 'Play Ode to Joy (either 8 Notes: Mi-Mi-Fa-Sol-Sol-Fa-Mi-Re OR the Ode to Joy Song block) + Drive + Turn!',
+    floorTip:
+      'Clap along on the carpet while mBot marches and plays Beethoven for the whole family!',
+    hint: 'Either build Mi-Mi-Fa-Sol-Sol-Fa-Mi-Re with Note blocks OR add the "🎻 Ode to Joy Anthem" Jukebox Song block, then add Drive + Turn!',
+    arenaSetup: {
+      toyProps: [
+        { id: 'chicky', x: 85, y: 75 },
+        { id: 'enid', x: 315, y: 75 },
+        { id: 'octy', x: 315, y: 245 },
+        { id: 'lamby', x: 85, y: 245 },
+      ],
+      startX: 145,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'note', noteName: 'E4', beats: 0.5 },
+      { id: 's2', kind: 'note', noteName: 'E4', beats: 0.5 },
+      { id: 's3', kind: 'note', noteName: 'F4', beats: 0.5 },
+      { id: 's4', kind: 'note', noteName: 'G4', beats: 0.5 },
+    ],
+    evaluate: (s) => {
+      const target = ['E4', 'E4', 'F4', 'G4', 'G4', 'F4', 'E4', 'D4'];
+      const builtNotes = checkExactMelodyStart(s.notesSequence, target).ok;
+      const usedJukebox = s.songsPlayed.has('odeToJoy');
+      if (!builtNotes && !usedJukebox) {
+        return {
+          passed: false,
+          feedback:
+            'Finish the 8 Ode to Joy notes (Mi, Mi, Fa, Sol, Sol, Fa, Mi, Re) — or drop in the Ode to Joy Jukebox block!',
+        };
+      }
+      if (s.distanceTravelledCm < 12 || s.totalTurnDegrees < 40) {
+        return {
+          passed: false,
+          feedback: 'Magnificent music! Now add a Drive block and a Turn/Spin block so the Marching Band parades!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🎻 STANDING OVATION! Maestro Ilse has graduated from Robot Music Conservatory!',
+      };
+    },
+  },
+
+  // =========================================================================
+  // WORLD 3: ENID'S PRECISION PILOT TRACK (5 Missions)
+  // =========================================================================
   {
     id: 'w2-m1',
-    worldId: 2,
+    worldId: 3,
     order: 1,
     title: 'Boomerang Parcel for Enid',
     host: 'enid',
@@ -320,7 +688,7 @@ export const MISSIONS: Mission[] = [
     ],
     evaluate: (s) => {
       const hasBack = s.allFlattenedBlocks.some((b) => b.kind === 'move' && b.moveDir === 'backward');
-      const hasSound = s.notesPlayed > 0 || s.sfxPlayed.size > 0;
+      const hasSound = s.notesPlayed > 0 || s.sfxPlayed.size > 0 || s.songsPlayed.size > 0;
       if (!hasBack || s.distanceTravelledCm < 45) {
         return {
           passed: false,
@@ -341,7 +709,7 @@ export const MISSIONS: Mission[] = [
   },
   {
     id: 'w2-m2',
-    worldId: 2,
+    worldId: 3,
     order: 2,
     title: "Enid's Magic Square Loop",
     host: 'enid',
@@ -389,9 +757,68 @@ export const MISSIONS: Mission[] = [
     },
   },
   {
-    id: 'w2-m3',
-    worldId: 2,
+    id: 'w2-m4',
+    worldId: 3,
     order: 3,
+    title: 'Musical Triangle Bell-Ringer',
+    host: 'enid',
+    starsReward: 15,
+    isMusicQuest: true,
+    story:
+      'A triangle has 3 equal sides and sharper turns than a square! Use a Repeat 3 loop where mBot drives forward, rings a Musical Note bell at each corner, and makes a bigger 1.5s turn!',
+    goalText: 'Use a Repeat (3 times) loop with Drive Forward + Turn (1.5s) + a Musical Note at all 3 corners!',
+    floorTip:
+      'Place Chicky, Enid, and Lamby at the 3 points of a giant triangle on the carpet so mBot rings a bell in front of each friend!',
+    hint: 'Set Repeat to 3 times, and inside put: Drive Forward (1.5s) → Play Note → Turn Right (1.5s)!',
+    arenaSetup: {
+      toyProps: [
+        { id: 'chicky', x: 200, y: 70 },
+        { id: 'enid', x: 300, y: 235 },
+        { id: 'lamby', x: 100, y: 235 },
+      ],
+      startX: 135,
+      startY: 195,
+      startAngleDeg: -55,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'repeat',
+        repeatCount: 3,
+        children: [
+          { id: 's2', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      if (s.maxRepeatCount !== 3) {
+        return {
+          passed: false,
+          feedback: 'A triangle has 3 sides — set your orange Repeat loop to "3 times"!',
+        };
+      }
+      if (s.distanceTravelledCm < 50 || s.totalTurnDegrees < 240) {
+        return {
+          passed: false,
+          feedback: 'Put both Drive Forward and a 1.5s Turn inside your Repeat 3 loop!',
+        };
+      }
+      if (s.notesPlayed < 3) {
+        return {
+          passed: false,
+          feedback: 'Put a Musical Note inside the Repeat 3 loop so mBot rings a bell at all 3 triangle corners!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'Ding! Ding! Ding! Three sides, three corners, and three musical chimes!',
+      };
+    },
+  },
+  {
+    id: 'w2-m3',
+    worldId: 3,
+    order: 4,
     title: 'Chicky & Enid Slalom Course',
     host: 'enid',
     starsReward: 15,
@@ -429,11 +856,68 @@ export const MISSIONS: Mission[] = [
       };
     },
   },
+  {
+    id: 'w2-m5',
+    worldId: 3,
+    order: 5,
+    title: 'Beep-Beep Reverse Delivery Lorry!',
+    host: 'enid',
+    starsReward: 15,
+    isMusicQuest: true,
+    story:
+      'Real delivery lorries go "BEEP… BEEP… BEEP!" while reversing into a parking bay between Chicky and Lamby! Drive forward past the bay, turn, and use a Repeat 3 loop that plays High Ti (B4) and reverses step-by-step!',
+    goalText: 'Use a Repeat (3+ times) loop with a Note/Horn beep AND Drive Backward!',
+    floorTip:
+      'Make a little parking bay out of two books or Chicky & Lamby on the floor and reverse-park mBot neatly inside with real lorry beeps!',
+    hint: 'Drive Forward (1.5s) → Turn Left (1s) → Repeat 3 times: [ Play Note Ti (B4) + Drive Backward (0.5s) ]!',
+    arenaSetup: {
+      toyProps: [
+        { id: 'chicky', x: 245, y: 70 },
+        { id: 'lamby', x: 335, y: 70 },
+      ],
+      startX: 110,
+      startY: 185,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
+      { id: 's2', kind: 'turn', turnDir: 'left', speed: 'normal', seconds: 1 },
+      {
+        id: 's3',
+        kind: 'repeat',
+        repeatCount: 3,
+        children: [
+          { id: 's4', kind: 'note', noteName: 'B4', beats: 0.25 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const hasBack = s.allFlattenedBlocks.some((b) => b.kind === 'move' && b.moveDir === 'backward');
+      if (s.maxRepeatCount < 3 || !hasBack) {
+        return {
+          passed: false,
+          feedback: 'Put a Drive Backward (0.5s) block inside your Repeat 3 loop!',
+        };
+      }
+      if (s.notesPlayed < 3 && !s.sfxPlayed.has('beepHorn')) {
+        return {
+          passed: false,
+          feedback: 'Keep a Note (or Beep-Beep Horn) inside the Repeat loop so your lorry beeps as it backs up!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'BEEP… BEEP… BEEP — Parked right between Chicky and Lamby without a scratch!',
+      };
+    },
+  },
 
-  // ================= WORLD 3: OCTY'S SUPER SENSES LAB =================
+  // =========================================================================
+  // WORLD 4: OCTY'S SUPER SENSES LAB (5 Missions)
+  // =========================================================================
   {
     id: 'w3-m1',
-    worldId: 3,
+    worldId: 4,
     order: 1,
     title: 'Gentle Boop for Lamby',
     host: 'octy',
@@ -467,7 +951,12 @@ export const MISSIONS: Mission[] = [
             'Use "Drive Until Friend Near" and make sure Lamby is ahead of mBot so its ultrasonic eyes spot her!',
         };
       }
-      if (s.ledColorsUsed.size === 0 && s.notesPlayed === 0 && s.sfxPlayed.size === 0) {
+      if (
+        s.ledColorsUsed.size === 0 &&
+        s.notesPlayed === 0 &&
+        s.sfxPlayed.size === 0 &&
+        s.songsPlayed.size === 0
+      ) {
         return {
           passed: false,
           feedback: 'mBot stopped right on time! Add a friendly Light or Sound after stopping to greet Lamby.',
@@ -481,17 +970,18 @@ export const MISSIONS: Mission[] = [
   },
   {
     id: 'w3-m2',
-    worldId: 3,
+    worldId: 4,
     order: 2,
-    title: "Octy's Cosy Night-Light",
+    title: "Octy's Cosy Night-Light Lullaby",
     host: 'octy',
     starsReward: 15,
+    isMusicQuest: true,
     story:
-      'On top of your mBot board hides a tiny Light Sensor! Toggle the Arena to "🌙 Night Room" (or cover real mBot’s board gently with your hand) and teach mBot: IF the room is dark, glow warm lights and play a lullaby!',
-    goalText: 'Switch the room to Dark (or cover mBot’s light sensor) and use "If Room is Dark" to turn on LEDs + sound.',
+      'On top of your mBot board hides a tiny Light Sensor! Toggle the Arena to "🌙 Night" (or cover real mBot’s board gently with your hand) and teach mBot: IF the room is dark, glow warm lights and play a lullaby or Twinkle Star!',
+    goalText: 'Switch the room to Dark and use "If Room is Dark" to turn on LEDs + play lullaby music.',
     floorTip:
-      'On your real mBot, cup your hand over the top white board to make shadows—watch mBot sense the darkness!',
-    hint: 'Put a Light block and a Cosy Lullaby sound block INSIDE an "If Room is Dark" sensor block, and make sure the 🌙 Night toggle in the arena is switched on!',
+      'On your real mBot, cup your hand over the top white board to make shadows—watch mBot start singing a bedtime lullaby!',
+    hint: 'Put a Light block and a Lullaby / Twinkle Song block INSIDE an "If Room is Dark" sensor block, with 🌙 Night ON!',
     arenaSetup: {
       roomDark: true,
       toyProps: [
@@ -519,32 +1009,151 @@ export const MISSIONS: Mission[] = [
           feedback: 'Use the teal "If Room is Dark" block from the Smart Sensors drawer!',
         };
       }
-      if (s.ledColorsUsed.size === 0 || (s.notesPlayed === 0 && s.sfxPlayed.size === 0)) {
+      if (
+        s.ledColorsUsed.size === 0 ||
+        (s.notesPlayed === 0 && s.sfxPlayed.size === 0 && s.songsPlayed.size === 0)
+      ) {
         return {
           passed: false,
           feedback:
-            'Make sure the room is dark (🌙 Night Mode ON) and put BOTH a Light block and a Sound/Note block inside "If Room is Dark"!',
+            'Make sure 🌙 Night Mode is ON and put BOTH a Light block and a Lullaby/Note/Song block inside "If Room is Dark"!',
         };
       }
       return {
         passed: true,
-        feedback: 'Twinkle twinkle! Octy and Lamby love their automatic night-light lantern!',
+        feedback: 'Twinkle twinkle! Octy and Lamby love their musical night-light lantern!',
+      };
+    },
+  },
+  {
+    id: 'w3-m4',
+    worldId: 4,
+    order: 3,
+    title: 'Sunrise Rooster Trumpet!',
+    host: 'chicky',
+    starsReward: 15,
+    isMusicQuest: true,
+    sheetMusicGuide: sheetNotes(['C4', 'E4', 'G4', 'C5']),
+    story:
+      'Cock-a-doodle-doo! Switch the room light to "☀️ Day"! Teach mBot: IF the Room is Bright, glow Sunny Gold and play Chicky’s rising 4-note morning bugle call: Do → Mi → Sol → High Do!',
+    goalText: 'Use "If Room is Bright" to play the rising wake-up fanfare (Do → Mi → Sol → High Do)!',
+    floorTip:
+      'Shine a torch (or switch on the bedroom curtains!) onto real mBot’s top board so it plays a morning wake-up trumpet!',
+    hint: 'Make sure the arena button says "☀️ Day", then inside "If Room is Bright" put: Do (C4), Mi (E4), Sol (G4), and High Do (C5)!',
+    arenaSetup: {
+      roomDark: false,
+      toyProps: [{ id: 'chicky', x: 255, y: 160 }],
+      startX: 140,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'ifSensor',
+        condition: 'brightRoom',
+        children: [
+          { id: 's2', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+          { id: 's3', kind: 'note', noteName: 'C4', beats: 0.25 },
+          { id: 's4', kind: 'note', noteName: 'E4', beats: 0.25 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      if (!s.usedSensorCondition.has('brightRoom')) {
+        return {
+          passed: false,
+          feedback: 'Use an "If Room is Bright" sensor block!',
+        };
+      }
+      const target = ['C4', 'E4', 'G4', 'C5'];
+      const check = checkExactMelodyStart(s.notesSequence, target);
+      if (!check.ok) {
+        return {
+          passed: false,
+          feedback:
+            'Make sure ☀️ Day mode is ON, and put all 4 rising bugle notes inside "If Room is Bright": Do (C4) → Mi (E4) → Sol (G4) → High Do (C5)!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🎺 Cock-a-doodle-BEEP! Rise and shine, Clubhouse buddies!',
+      };
+    },
+  },
+  {
+    id: 'w3-m5',
+    worldId: 4,
+    order: 4,
+    title: 'Magic Ultrasonic Music Box!',
+    host: 'octy',
+    starsReward: 18,
+    isMusicQuest: true,
+    story:
+      'Let’s invent a hands-free "Theremin" instrument! Inside a Repeat 6 loop, put TWO sensor checks: IF Friend Near (< 22 cm) play High Do (C5), and IF Path is Clear (> 22 cm) play Low Do (C4)! Drag Octy in and out (or wave your hand in front of real mBot) while it plays!',
+    goalText: 'Inside a Repeat (4+) loop, combine "If Friend Near → Note" AND "If Path is Clear → Note"!',
+    floorTip:
+      'Run this on real mBot and wave your hand closer and further from its eyes—you can play high and low notes in mid-air without touching anything!',
+    hint: 'Inside Repeat 6, put TWO If blocks: 1) If Friend Near (22 cm) → High Do (C5), and 2) If Path is Clear (22 cm) → Low Do (C4)!',
+    arenaSetup: {
+      toyProps: [{ id: 'octy', x: 185, y: 160 }],
+      startX: 120,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'repeat',
+        repeatCount: 6,
+        children: [
+          {
+            id: 's2',
+            kind: 'ifSensor',
+            condition: 'obstacleNear',
+            distanceThresholdCm: 22,
+            children: [{ id: 's3', kind: 'note', noteName: 'C5', beats: 0.5 }],
+          },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      if (
+        s.maxRepeatCount < 4 ||
+        !s.usedSensorCondition.has('obstacleNear') ||
+        !s.usedSensorCondition.has('pathClear')
+      ) {
+        return {
+          passed: false,
+          feedback:
+            'Inside your Repeat loop, include BOTH an "If Friend Near" block AND an "If Path is Clear" block with Musical Notes!',
+        };
+      }
+      if (s.notesPlayed < 4) {
+        return {
+          passed: false,
+          feedback: 'Put a Musical Note inside each If block so it plays music whether a hand is close or far!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🪄✨ INCREDIBLE! You built a real air-wave Ultrasonic Theremin instrument, Ilse!',
       };
     },
   },
   {
     id: 'w3-m3',
-    worldId: 3,
-    order: 3,
+    worldId: 4,
+    order: 5,
     title: 'Watchdog mBot Alert!',
     host: 'octy',
     starsReward: 15,
     story:
-      'Someone is sneaking near the Clubhouse cookie jar! Drag Enid close in front of mBot (within 22 cm) and program mBot: IF a friend is near, flash Fire Red, bark, and back up!',
+      'Someone is sneaking near the Clubhouse biscuit tin! Drag Enid close in front of mBot (within 22 cm) and program mBot: IF a friend is near, flash Fire Red, bark, and back up!',
     goalText: 'Use "If Friend Near" to trigger a Light, a Guard Bark (or sound), and a Backward move.',
     floorTip:
       'Run this inside a Repeat 6 loop on your real mBot and sneak your hand in front of its eyes to see it jump back and bark!',
-    hint: 'Drag Enid right in front of mBot’s green sensor cone in the Arena, or add a Drive Until block first, then inside "If Friend Near" put: Light + Guard Bark + Drive Backward!',
+    hint: 'Keep Enid in front of mBot’s green sensor cone, and inside "If Friend Near" put: Light + Guard Bark + Drive Backward!',
     arenaSetup: {
       toyProps: [{ id: 'enid', x: 185, y: 160 }],
       startX: 125,
@@ -569,7 +1178,7 @@ export const MISSIONS: Mission[] = [
           feedback: 'Use the "If Friend Near" sensor block!',
         };
       }
-      const hasSound = s.sfxPlayed.size > 0 || s.notesPlayed > 0;
+      const hasSound = s.sfxPlayed.size > 0 || s.notesPlayed > 0 || s.songsPlayed.size > 0;
       if (s.ledColorsUsed.size === 0 || !hasSound || s.distanceTravelledCm < 8) {
         return {
           passed: false,
@@ -584,20 +1193,22 @@ export const MISSIONS: Mission[] = [
     },
   },
 
-  // ================= WORLD 4: LAMBY'S SMART RESCUE RANGERS =================
+  // =========================================================================
+  // WORLD 5: LAMBY'S SMART RESCUE RANGERS (5 Missions)
+  // =========================================================================
   {
     id: 'w4-m1',
-    worldId: 4,
+    worldId: 5,
     order: 1,
     title: 'Black-Tape Cliff Brake!',
     host: 'lamby',
     starsReward: 15,
     story:
       'Careful, Ilse! See the black stripe ahead? Underneath mBot’s front wheel are two tiny Line-Follower eyes that spot dark lines. Drive until mBot touches the black line, STOP immediately, and back away from the cliff!',
-    goalText: 'Use "Drive Until Black Line" to brake at the black stripe, then reverse to safety!',
+    goalText: 'Use "Drive Until Black Tape" to brake at the black stripe, then reverse to safety!',
     floorTip:
-      'Stick a strip of black electrical tape (or the figure-8 paper track that came in your mBot box!) on the floor and watch mBot brake right on the line!',
-    hint: 'Use "Drive Until Black Line" → Sound Effect → Drive Backward (1s)!',
+      'Stick a strip of black electrical tape (or the figure-8 paper track from your mBot box!) on the floor and watch mBot brake right on the line!',
+    hint: 'Use "Drive Until Black Tape" → Sound Effect → Drive Backward (1s)!',
     arenaSetup: {
       showBlackTrack: 'lineEdge',
       toyProps: [{ id: 'lamby', x: 350, y: 160 }],
@@ -618,7 +1229,7 @@ export const MISSIONS: Mission[] = [
       if (!s.usedSensorCondition.has('onBlackLine') || !s.stoppedOnBlackLine) {
         return {
           passed: false,
-          feedback: 'Use "Drive Until Black Line" so mBot detects the black stripe with its floor sensors!',
+          feedback: 'Use "Drive Until Black Tape" so mBot detects the black stripe with its floor sensors!',
         };
       }
       if (!hasBack) {
@@ -635,17 +1246,17 @@ export const MISSIONS: Mission[] = [
   },
   {
     id: 'w4-m2',
-    worldId: 4,
+    worldId: 5,
     order: 2,
     title: 'Search & Rescue Octy!',
     host: 'lamby',
     starsReward: 18,
     story:
-      'Octy is stranded somewhere off to the side—mBot isn’t pointing at him yet! Turn to face Octy (or use a Repeat scan loop), drive until your ultrasonic sensor spots Octy, and play a Victory Fanfare!',
-    goalText: 'Turn to scan, use a sensor block to spot Octy, and celebrate with a Victory sound!',
+      'Octy is stranded off to the side—mBot isn’t pointing at him yet! Turn to face Octy, drive until your ultrasonic sensor spots Octy, and play a Victory Fanfare!',
+    goalText: 'Turn to scan, use "Drive Until Friend Near" to spot Octy, and celebrate with music!',
     floorTip:
       'Hide real Octy off to the left or right on the carpet so mBot has to turn, scan, and drive up to rescue him!',
-    hint: 'Turn Right (0.6s) to aim toward Octy in the bottom-right, then "Drive Until Friend Near (< 20 cm)" → Victory Fanfare!',
+    hint: 'Turn Right (0.5s) to aim toward Octy in the bottom-right, then "Drive Until Friend Near (< 20 cm)" → Victory Fanfare!',
     arenaSetup: {
       toyProps: [{ id: 'octy', x: 295, y: 245 }],
       startX: 105,
@@ -670,10 +1281,10 @@ export const MISSIONS: Mission[] = [
             'Adjust your Turn angle so mBot’s green sensor beam points right at Octy, then Drive Until Friend Near!',
         };
       }
-      if (s.sfxPlayed.size === 0 && s.notesPlayed === 0) {
+      if (s.sfxPlayed.size === 0 && s.notesPlayed === 0 && s.songsPlayed.size === 0) {
         return {
           passed: false,
-          feedback: 'You found Octy! Add a Victory Fanfare or happy tune to celebrate the rescue!',
+          feedback: 'You found Octy! Add a Victory Fanfare or happy song to celebrate the rescue!',
         };
       }
       return {
@@ -683,18 +1294,126 @@ export const MISSIONS: Mission[] = [
     },
   },
   {
-    id: 'w4-m3',
-    worldId: 4,
+    id: 'w4-m4',
+    worldId: 5,
     order: 3,
+    title: 'Musical Bumper-Car Ring!',
+    host: 'lamby',
+    starsReward: 18,
+    isMusicQuest: true,
+    story:
+      'Your mBot sits inside the giant black oval ring! Build a Repeat 3 bumper-car game: Drive Until Black Tape, play a funny Note or Boop every time it hits the ring, reverse a little, and turn to bounce in a new direction!',
+    goalText: 'Use Repeat (3+ times) with Drive Until Black Tape + Note/Sound + Reverse + Turn!',
+    floorTip:
+      'Unfold the black oval paper track from your Makeblock mBot box—mBot will stay trapped inside the ring playing music on every bounce!',
+    hint: 'Inside Repeat 3: Drive Until Black Tape → Play Note → Drive Backward (0.5s) → Turn Right (0.75s)!',
+    arenaSetup: {
+      showBlackTrack: 'ovalTrack',
+      toyProps: [
+        { id: 'chicky', x: 45, y: 55 },
+        { id: 'lamby', x: 355, y: 265 },
+      ],
+      startX: 200,
+      startY: 160,
+      startAngleDeg: 15,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'repeat',
+        repeatCount: 3,
+        children: [
+          { id: 's2', kind: 'driveUntil', condition: 'onBlackLine', speed: 'normal' },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const hasBack = s.allFlattenedBlocks.some((b) => b.kind === 'move' && b.moveDir === 'backward');
+      const hasSound = s.notesPlayed >= 2 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1;
+      if (s.maxRepeatCount < 3 || !s.usedSensorCondition.has('onBlackLine')) {
+        return {
+          passed: false,
+          feedback: 'Keep "Drive Until Black Tape" inside a Repeat (3 or more) loop!',
+        };
+      }
+      if (!hasBack || s.totalTurnDegrees < 90 || !hasSound) {
+        return {
+          passed: false,
+          feedback:
+            'After touching the black tape inside your loop, add: a Musical Note/Sound + Drive Backward + Turn!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: 'Boing-ding! Boing-ding! Best musical bumper-car arena in the Clubhouse!',
+      };
+    },
+  },
+  {
+    id: 'w4-m5',
+    worldId: 5,
+    order: 4,
+    title: 'Birthday Cake Delivery for Lamby!',
+    host: 'chicky',
+    starsReward: 18,
+    isMusicQuest: true,
+    story:
+      'Surprise! It’s Lamby’s un-birthday party! Drive gently until your ultrasonic sensor spots Lamby (< 20 cm), light up Rose Pink "candles" on mBot’s LEDs, and play the "🎂 Happy Birthday Tune"!',
+    goalText: 'Drive Until Friend Near → glow LED candles → play the Happy Birthday Tune (or 6+ Notes)!',
+    floorTip:
+      'Put a party hat on real Lamby across the room and let mBot deliver a glowing musical birthday surprise!',
+    hint: 'Drive Until Friend Near (20 cm) → Glow Both Lights (Rose Pink) → Jukebox Song (🎂 Happy Birthday Tune)!',
+    arenaSetup: {
+      toyProps: [
+        { id: 'lamby', x: 295, y: 160 },
+        { id: 'chicky', x: 295, y: 95 },
+        { id: 'enid', x: 295, y: 225 },
+      ],
+      startX: 90,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'driveUntil',
+        condition: 'obstacleNear',
+        distanceThresholdCm: 20,
+        speed: 'gentle',
+      },
+    ],
+    evaluate: (s) => {
+      if (!s.usedSensorCondition.has('obstacleNear') || !s.stoppedNearToy) {
+        return {
+          passed: false,
+          feedback: 'Use "Drive Until Friend Near" so mBot rolls right up to Lamby without spilling the cake!',
+        };
+      }
+      if (!s.songsPlayed.has('happyBirthday') && s.notesPlayed < 6) {
+        return {
+          passed: false,
+          feedback: 'Add the "🎂 Happy Birthday Tune" from Jukebox Songs (or compose 6 birthday notes)!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🎂 Happy Un-Birthday to Lamby! She blew out mBot’s LED candles and made a wish!',
+      };
+    },
+  },
+  {
+    id: 'w4-m3',
+    worldId: 5,
+    order: 5,
     title: 'Midnight Ranger Patrol',
     host: 'lamby',
     starsReward: 20,
     story:
-      'Our biggest rescue test! In the dark night room, switch on headlights if it’s dark, patrol twice to the black border, turn around each time, and chirp "All Clear!"',
+      'Our World 5 Boss Test! In the dark night room, switch on headlights if it’s dark, patrol twice to the black border, turn around each time, and chirp "All Clear!"',
     goalText: 'Use a Repeat loop + at least one Smart Sensor block (Dark Room or Black Line) + Lights + Turn!',
     floorTip:
       'Turn off the bedroom overhead light so mBot’s glowing LEDs light up the real floor track like tiny car headlights!',
-    hint: 'Start with "If Room is Dark → Light Snow White", then Repeat 2 times: Drive Until Black Line → Drive Backward (0.5s) → Turn Right (1s) → Happy Chirp!',
+    hint: 'Start with "If Room is Dark → Light Snow White", then Repeat 2 times: Drive Until Black Tape → Drive Backward (0.5s) → Turn Right (1s) → Happy Chirp!',
     arenaSetup: {
       roomDark: true,
       showBlackTrack: 'ovalTrack',
@@ -745,10 +1464,12 @@ export const MISSIONS: Mission[] = [
     },
   },
 
-  // ================= WORLD 5: ALL-FRIENDS INVENTOR SHOWCASE =================
+  // =========================================================================
+  // WORLD 6: ALL-FRIENDS GRAND CONCERT STAGE (5 Missions)
+  // =========================================================================
   {
     id: 'w5-m1',
-    worldId: 5,
+    worldId: 6,
     order: 1,
     title: 'Magic Force-Hand Trick',
     host: 'octy',
@@ -806,18 +1527,125 @@ export const MISSIONS: Mission[] = [
     },
   },
   {
-    id: 'w5-m2',
-    worldId: 5,
+    id: 'w5-m4',
+    worldId: 6,
     order: 2,
-    title: 'Four-Friends Rainbow Parade',
+    title: 'Musical Freeze-Tag Party Game!',
     host: 'chicky',
     starsReward: 20,
+    isMusicQuest: true,
     story:
-      'Chicky, Enid, Octy, and Lamby are standing in all four corners! Drive a celebration parade around the arena using at least 3 different LED colours and 3 musical sounds!',
-    goalText: 'Show off 3+ different LED colours, 3+ notes/sounds, and travel at least 75 cm around the friends!',
+      'Let’s play Musical Statues with real mBot! Spin around playing a Jukebox Song while glowing Mint Green ("DANCE!"), then suddenly STOP wheels, flash Fire Red ("FREEZE!"), and play a Horn beep! Whoever is mBot pointing at when it freezes wins!',
+    goalText: 'Play a Song/Melody + Spin + Glow Green, then Stop + Flash Fire Red ("Freeze!")!',
     floorTip:
-      'Place all four plushies at the corners of a rug and let mBot parade past every single buddy!',
-    hint: 'Mix colourful Light blocks, Drive Forward + Turn blocks (or a Repeat loop!), and your favourite Notes!',
+      'Sit in a circle on the living room carpet with Chicky, Enid, Octy, Lamby, and your family—dance until mBot turns RED and points at the winner!',
+    hint: 'Glow Emerald/Mint → Jukebox Song → Disco Spin → Stop Wheels → Glow Fire Red → Beep-Beep Horn!',
+    arenaSetup: {
+      toyProps: [
+        { id: 'chicky', x: 200, y: 60 },
+        { id: 'enid', x: 325, y: 160 },
+        { id: 'octy', x: 200, y: 265 },
+        { id: 'lamby', x: 75, y: 160 },
+      ],
+      startX: 200,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      { id: 's1', kind: 'led', ledSide: 'both', colorHex: '#22c55e', colorName: 'Emerald' },
+      { id: 's2', kind: 'song', song: 'odeToJoy' },
+      { id: 's3', kind: 'turn', turnDir: 'spin', speed: 'turbo', seconds: 1.5 },
+    ],
+    evaluate: (s) => {
+      const hasRed = s.ledColorsUsed.has('#ef4444');
+      const hasMusic = s.songsPlayed.size > 0 || s.notesPlayed >= 4;
+      if (!hasMusic || s.totalTurnDegrees < 90) {
+        return {
+          passed: false,
+          feedback: 'Play a Jukebox Song (or 4+ notes) and do a Spin so mBot points to a surprise friend!',
+        };
+      }
+      if (!hasRed || s.ledColorsUsed.size < 2) {
+        return {
+          passed: false,
+          feedback: 'Switch mBot’s lights to Fire Red at the end so everyone knows when to FREEZE!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🕺💃 FREEZE!! What an awesome living-room party game you coded, Ilse!',
+      };
+    },
+  },
+  {
+    id: 'w5-m5',
+    worldId: 6,
+    order: 3,
+    title: 'Singing Night Lighthouse!',
+    host: 'lamby',
+    starsReward: 20,
+    isMusicQuest: true,
+    story:
+      'Ships at sea need a Singing Lighthouse! In the dark Night Room, use a Repeat 4 loop that rotates mBot step-by-step like a sweeping lighthouse beam (Snow White or Sunny Gold), AND if its sonar spots Sailor Octy’s boat (< 35 cm), chimes a foghorn note!',
+    goalText: 'In Night Mode, use Repeat (4+) with Turn + Bright Lights + "If Friend Near → Foghorn Note"!',
+    floorTip:
+      'Put mBot on an upside-down cereal bowl or coaster in a dark room so its LED beam sweeps past all 4 plushies!',
+    hint: 'Inside Repeat 4: Glow Sunny Gold/Snow White → Turn Right (1s) → If Friend Near (35 cm) → Play Note Low Do (C4)!',
+    arenaSetup: {
+      roomDark: true,
+      toyProps: [
+        { id: 'octy', x: 200, y: 245 },
+        { id: 'lamby', x: 290, y: 160 },
+      ],
+      startX: 200,
+      startY: 160,
+      startAngleDeg: 0,
+    },
+    starterBlocks: [
+      {
+        id: 's1',
+        kind: 'repeat',
+        repeatCount: 4,
+        children: [
+          { id: 's2', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+          { id: 's3', kind: 'turn', turnDir: 'right', speed: 'normal', seconds: 1 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      if (s.maxRepeatCount < 4 || s.totalTurnDegrees < 200) {
+        return {
+          passed: false,
+          feedback: 'Use a Repeat 4 loop with a Turn block inside so the lighthouse sweeps all the way round!',
+        };
+      }
+      if (!s.usedSensorCondition.has('obstacleNear') || s.notesPlayed < 1) {
+        return {
+          passed: false,
+          feedback:
+            'Add an "If Friend Near (35 cm)" block with a Musical Note inside your Repeat loop to chime the foghorn when mBot spots Octy & Lamby!',
+        };
+      }
+      return {
+        passed: true,
+        feedback: '🚨🌊 BOOOOP! Sailor Octy and Sailor Lamby steered safely into harbour thanks to your lighthouse!',
+      };
+    },
+  },
+  {
+    id: 'w5-m2',
+    worldId: 6,
+    order: 4,
+    title: 'Four-Friends Rainbow Symphony',
+    host: 'chicky',
+    starsReward: 20,
+    isMusicQuest: true,
+    story:
+      'Chicky, Enid, Octy, and Lamby are standing in all four corners! Drive a celebration symphony around the arena using at least 3 different LED colours and 4 musical notes (or a Jukebox Song)!',
+    goalText: 'Show off 3+ different LED colours, 4+ notes/song, and travel at least 75 cm around the friends!',
+    floorTip:
+      'Place all four plushies at the corners of a rug and let mBot parade and play music past every single buddy!',
+    hint: 'Mix colourful Light blocks, Drive Forward + Turn blocks (or a Repeat loop!), and a Jukebox Song or 4+ Notes!',
     arenaSetup: {
       toyProps: [
         { id: 'chicky', x: 70, y: 65 },
@@ -841,10 +1669,10 @@ export const MISSIONS: Mission[] = [
           feedback: `Use at least 3 different Light colours in your parade (you used ${s.ledColorsUsed.size})!`,
         };
       }
-      if (s.notesPlayed + s.sfxPlayed.size < 3) {
+      if (s.notesPlayed + s.sfxPlayed.size < 4 && s.songsPlayed.size === 0) {
         return {
           passed: false,
-          feedback: 'Add at least 3 Musical Notes or Sound Effects so the parade has music!',
+          feedback: 'Add at least 4 Musical Notes (or a Jukebox Song) so the symphony rings out!',
         };
       }
       if (s.distanceTravelledCm < 70) {
@@ -855,23 +1683,24 @@ export const MISSIONS: Mission[] = [
       }
       return {
         passed: true,
-        feedback: 'Hip-hip-hooray! Chicky, Enid, Octy, and Lamby loved the Rainbow Parade!',
+        feedback: 'Hip-hip-hooray! Chicky, Enid, Octy, and Lamby loved the Rainbow Symphony!',
       };
     },
   },
   {
     id: 'w5-m3',
-    worldId: 5,
-    order: 3,
-    title: "Ilse's Grand Robot Invention",
+    worldId: 6,
+    order: 5,
+    title: "Ilse's Grand Robot Concert",
     host: 'enid',
     starsReward: 25,
+    isMusicQuest: true,
     story:
-      'You’ve mastered Sequencing, Loops, Ultrasonic Sonar, Light Sensors, and Line Detectors! Build your ultimate signature show using a Loop, a Sensor, Lights, Sound, and Motion — and don’t forget to press "Save Invention" to keep it forever!',
-    goalText: 'Combine a Repeat Loop + any Smart Sensor + Lights + Sound + Motion in one grand invention!',
+      'You’ve mastered Lights, Musical Songs, Loops, Ultrasonic Sonar, Light Sensors, and Line Detectors! Build your ultimate Grand Concert using a Loop, a Sensor, Lights, Music, and Motion — and press "Save Invention" to keep it forever!',
+    goalText: 'Combine a Repeat Loop + any Smart Sensor + Lights + Music + Motion in one grand concert!',
     floorTip:
-      'Invite your family to the living room, announce your show with the Read-Aloud button, and press Run on Real mBot!',
-    hint: 'Include at least 1 Repeat block, 1 Smart Sensor block, 1 Light block, 1 Sound/Note block, and 1 Drive/Turn block!',
+      'Invite your family to the living room, announce your concert with Read-Aloud, and press Run on Real mBot!',
+    hint: 'Include at least 1 Repeat block, 1 Smart Sensor block, 1 Light block, 1 Note/Song block, and 1 Drive/Turn block!',
     arenaSetup: {
       showBlackTrack: 'ovalTrack',
       toyProps: [
@@ -889,19 +1718,19 @@ export const MISSIONS: Mission[] = [
       const okLoop = s.maxRepeatCount >= 2;
       const okSensor = s.usedSensorCondition.size >= 1;
       const okLight = s.ledColorsUsed.size >= 1;
-      const okSound = s.notesPlayed + s.sfxPlayed.size >= 1;
+      const okSound = s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1;
       const okMove = s.distanceTravelledCm > 10 || s.totalTurnDegrees > 45;
       if (!okLoop || !okSensor || !okLight || !okSound || !okMove) {
         return {
           passed: false,
           feedback:
-            'For the Grand Trophy, combine all 5 robotics superpowers: Repeat Loop + Smart Sensor + Light + Sound + Motion!',
+            'For the Grand Concert Trophy, combine all 5 superpowers: Repeat Loop + Smart Sensor + Light + Music + Motion!',
         };
       }
       return {
         passed: true,
         feedback:
-          '👑 GRAND ROBOTICS INVENTOR ILSE! All four Clubhouse buddies bow to their Master Robot Engineer!',
+          '👑 GRAND ROBOTICS & MUSIC MAESTRO ILSE! All four Clubhouse buddies bow to their Master Engineer!',
       };
     },
   },
@@ -919,43 +1748,63 @@ export const STICKER_BADGES: StickerBadge[] = [
   },
   {
     id: 'dj-disco',
-    name: 'Disco DJ Master',
-    icon: '🎵',
+    name: 'Disco Light Artist',
+    icon: '🌈',
     friend: 'chicky',
-    description: "Finish all 4 missions in Chicky's Light & Music Disco",
-    quote: 'Chicky dances: Best lights and buzzer tunes in the land! 🎵',
+    description: "Finish all 5 missions in Chicky's Light & Disco Studio",
+    quote: 'Chicky dances: Best rainbow lights and sirens in the land! 🌈',
     unlockCheck: (p) =>
-      ['w1-m1', 'w1-m2', 'w1-m3', 'w1-m4'].every((id) => p.completedMissionIds.includes(id)),
+      ['w1-m1', 'w1-m2', 'w1-m5', 'w1-m3', 'w1-m4'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
+  },
+  {
+    id: 'maestro-band',
+    name: 'Robot Band Maestro',
+    icon: '🎹',
+    friend: 'octy',
+    description: "Finish all 5 songs in Octy & Chicky's Robot Music Band",
+    quote: 'Octy strums: Twinkle Star, Lamby’s Song, and Beethoven mastered! 🎹',
+    unlockCheck: (p) =>
+      ['music-m1', 'music-m2', 'music-m3', 'music-m4', 'music-m5'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
   },
   {
     id: 'pilot-ace',
     name: 'Precision Pilot Ace',
     icon: '🏁',
     friend: 'enid',
-    description: "Finish all 3 missions in Enid's Precision Pilot Track",
-    quote: 'Enid purrs: Crisp 90-degree corners and super slaloms! 🏁',
+    description: "Finish all 5 missions in Enid's Precision Pilot Track",
+    quote: 'Enid purrs: Crisp squares, musical triangles, and reverse lorry parking! 🏁',
     unlockCheck: (p) =>
-      ['w2-m1', 'w2-m2', 'w2-m3'].every((id) => p.completedMissionIds.includes(id)),
+      ['w2-m1', 'w2-m2', 'w2-m4', 'w2-m3', 'w2-m5'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
   },
   {
     id: 'sonar-detective',
     name: 'Super Senses Scientist',
     icon: '👀',
     friend: 'octy',
-    description: "Finish all 3 missions in Octy's Super Senses Lab",
-    quote: 'Octy twirls: Ultrasonic bat-eyes and night sensors mastered! 👀',
+    description: "Finish all 5 missions in Octy's Super Senses Lab",
+    quote: 'Octy twirls: Ultrasonic Theremin music and night sensors mastered! 👀',
     unlockCheck: (p) =>
-      ['w3-m1', 'w3-m2', 'w3-m3'].every((id) => p.completedMissionIds.includes(id)),
+      ['w3-m1', 'w3-m2', 'w3-m4', 'w3-m5', 'w3-m3'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
   },
   {
     id: 'rescue-captain',
     name: 'Rescue Ranger Captain',
     icon: '🛟',
     friend: 'lamby',
-    description: "Finish all 3 missions in Lamby's Smart Rescue Rangers",
-    quote: 'Lamby hops: Every single plushie rescued safely! 🛟',
+    description: "Finish all 5 missions in Lamby's Smart Rescue Rangers",
+    quote: 'Lamby hops: Cliff brakes, bumper cars, and birthday cake delivered! 🛟',
     unlockCheck: (p) =>
-      ['w4-m1', 'w4-m2', 'w4-m3'].every((id) => p.completedMissionIds.includes(id)),
+      ['w4-m1', 'w4-m2', 'w4-m4', 'w4-m5', 'w4-m3'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
   },
   {
     id: 'inventor-saver',
@@ -981,24 +1830,33 @@ export const STICKER_BADGES: StickerBadge[] = [
     icon: '🤖',
     friend: 'octy',
     description: 'Connect your real Makeblock mBot via Bluetooth or USB cable',
-    quote: 'Octy cheers: Real motors, real sensors, real Clubhouse robot! 🤖',
+    quote: 'Octy cheers: Real motors, real buzzer songs, real Clubhouse robot! 🤖',
     unlockCheck: (p) => p.realBotConnectedEver,
   },
   {
-    id: 'stars-100',
-    name: '100-Star Engineer',
+    id: 'stars-150',
+    name: '150-Star Engineer',
     icon: '🌟',
     friend: 'chicky',
-    description: 'Collect 100 robotics stars',
-    quote: '100 sparkling stars lighting up Ilse’s Robotics Clubhouse! 🌟',
-    unlockCheck: (p) => p.stars >= 100,
+    description: 'Collect 150 robotics stars',
+    quote: '150 sparkling stars lighting up Ilse’s Robotics Clubhouse! 🌟',
+    unlockCheck: (p) => p.stars >= 150,
+  },
+  {
+    id: 'stars-300',
+    name: '300-Star Virtuoso',
+    icon: '🎻',
+    friend: 'lamby',
+    description: 'Collect 300 robotics stars',
+    quote: '300 stars! Ilse is a true Robotics & Music Virtuoso! 🎻',
+    unlockCheck: (p) => p.stars >= 300,
   },
   {
     id: 'grand-champion',
     name: 'Grand Robotics Legend',
     icon: '👑',
     friend: 'octy',
-    description: 'Complete all 16 Clubhouse Robotics Missions',
+    description: 'Complete all 30 Clubhouse Robotics & Music Missions',
     quote: 'All four friends cheer: Hail Commander Ilse, Grand Robotics Legend! 👑',
     unlockCheck: (p) => p.completedMissionIds.length >= MISSIONS.length,
   },
@@ -1009,7 +1867,8 @@ export const BOT_HATS = [
   { id: '🎀', label: 'Pink Bow', starsNeeded: 0 },
   { id: '👑', label: 'Gold Crown', starsNeeded: 25 },
   { id: '🎩', label: 'Magician Hat', starsNeeded: 50 },
-  { id: '🚀', label: 'Space Helmet', starsNeeded: 80 },
-  { id: '🦄', label: 'Unicorn Horn', starsNeeded: 120 },
-  { id: '🎧', label: 'DJ Headphones', starsNeeded: 160 },
+  { id: '🎧', label: 'DJ Headphones', starsNeeded: 80 },
+  { id: '🚀', label: 'Space Helmet', starsNeeded: 120 },
+  { id: '🦄', label: 'Unicorn Horn', starsNeeded: 175 },
+  { id: '🎸', label: 'Rockstar Star', starsNeeded: 240 },
 ];

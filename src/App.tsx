@@ -505,7 +505,7 @@ export function App() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                       {worldMissions.map((m) => {
                         const completed = progress.completedMissionIds.includes(m.id);
                         const mFriend = TOY_FRIENDS[m.host];
@@ -514,16 +514,24 @@ export function App() {
                             key={m.id}
                             type="button"
                             onClick={() => openMission(m)}
-                            className={`rounded-2xl border-2 p-4 text-left flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 hover:shadow-md ${
+                            className={`rounded-2xl border-2 p-3.5 text-left flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 hover:shadow-md ${
                               completed
                                 ? 'bg-[#f4fdf9] border-[#6ee7b7]'
                                 : 'bg-[#fffcf9] border-[#eae0d5] hover:border-[#7c68d8]'
                             }`}
                           >
                             <div>
-                              <div className="flex items-center justify-between gap-2 mb-1.5">
-                                <span className="text-xs font-extrabold text-[#6d7891]">
-                                  Quest {world.id}.{m.order}
+                              <div className="flex items-center justify-between gap-1.5 mb-1.5">
+                                <span className="text-[11px] font-extrabold text-[#6d7891] flex items-center gap-1">
+                                  <span>Quest {world.id}.{m.order}</span>
+                                  {m.isMusicQuest && (
+                                    <span
+                                      className="px-1.5 py-0.5 rounded-full bg-[#ffe9f0] text-[#d94867] text-[10px]"
+                                      title="Musical Mission!"
+                                    >
+                                      🎵
+                                    </span>
+                                  )}
                                 </span>
                                 {completed ? (
                                   <span className="px-2 py-0.5 rounded-full bg-[#d1fae5] text-[#065f46] text-[11px] font-extrabold flex items-center gap-1">

@@ -68,6 +68,7 @@ export type BlockKind =
   | 'led'
   | 'ledOff'
   | 'note'
+  | 'song'
   | 'sfx'
   | 'wait'
   | 'repeat'
@@ -78,7 +79,24 @@ export type MoveDirection = 'forward' | 'backward';
 export type TurnDirection = 'left' | 'right' | 'spin';
 export type SpeedPreset = 'gentle' | 'normal' | 'turbo';
 export type LedSide = 'both' | 'left' | 'right';
-export type SfxKind = 'happyChirp' | 'siren' | 'victory' | 'bark' | 'lullaby' | 'boop';
+export type SfxKind =
+  | 'happyChirp'
+  | 'siren'
+  | 'victory'
+  | 'bark'
+  | 'lullaby'
+  | 'boop'
+  | 'beepHorn'
+  | 'drumRoll';
+
+export type SongKind =
+  | 'twinkle'
+  | 'littleLamb'
+  | 'odeToJoy'
+  | 'iceCreamVan'
+  | 'happyBirthday'
+  | 'spaceMarch';
+
 export type SensorCondition =
   | 'obstacleNear'
   | 'pathClear'
@@ -98,10 +116,11 @@ export interface BlockItem {
   ledSide?: LedSide;
   colorHex?: string;
   colorName?: string;
-  // Sound
+  // Sound & Music
   noteName?: string;
   beats?: number;
   sfx?: SfxKind;
+  song?: SongKind;
   // Loops & Sensors
   repeatCount?: number;
   condition?: SensorCondition;
@@ -116,6 +135,8 @@ export interface MissionCheckSummary {
   ledColorsUsed: Set<string>;
   leftRightSplitUsed: boolean;
   notesPlayed: number;
+  notesSequence: string[];
+  songsPlayed: Set<SongKind>;
   sfxPlayed: Set<SfxKind>;
   maxRepeatCount: number;
   usedNestedLoop: boolean;
@@ -133,6 +154,8 @@ export interface Mission {
   title: string;
   host: ToyFriendId;
   starsReward: number;
+  isMusicQuest?: boolean;
+  sheetMusicGuide?: Array<{ note: string; label: string; color: string }>;
   story: string;
   goalText: string;
   floorTip: string; // Real-world living room challenge with her toys & mBot!

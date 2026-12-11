@@ -6,10 +6,11 @@ import type {
   RgbColor,
   SensorCondition,
   SfxKind,
+  SongKind,
   SpeedPreset,
 } from '../types';
 import type { MbotHardwareDriver } from './mbotHardware';
-import { NOTE_FREQUENCIES, playSimTone, SFX_SEQUENCES } from './soundAndSpeech';
+import { JUKEBOX_SONGS, NOTE_FREQUENCIES, playSimTone, SFX_SEQUENCES } from './soundAndSpeech';
 
 export const LED_PALETTE: Array<{ name: string; hex: string; rgb: RgbColor }> = [
   { name: 'Rose Pink', hex: '#f46b87', rgb: { r: 244, g: 107, b: 135 } },
@@ -205,6 +206,8 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     ledColorsUsed: new Set<string>(),
     leftRightSplitUsed: false,
     notesPlayed: 0,
+    notesSequence: [],
+    songsPlayed: new Set<SongKind>(),
     sfxPlayed: new Set<SfxKind>(),
     maxRepeatCount: 0,
     usedNestedLoop: false,
@@ -358,12 +361,36 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
         case 'note': {
           const noteKey = block.noteName || 'C4';
           const info = NOTE_FREQUENCIES[noteKey] || NOTE_FREQUENCIES.C4;
-          const ms = Math.round((block.beats ?? 0.5) * 520);
-          summary.notesPlayed += 1;
-          updateState((prev) => ({ ...prev, buzzerHz: info.hz }));
-          playSimTone(info.hz, ms, simAudio);
-          if (useRealHw) await hardware.playTone(info.hz, ms);
+          const ms = Math.round((block.beats ?? 0.5) * 500);
+          if (noteKey !== 'REST' && info.hz > 0) {
+            summary.notesPlayed += 1;
+            summary.notesSequence.push(noteKey);
+            updateState((prev) => ({ ...prev, buzzerHz: info.hz }));
+            playSimTone(info.hz, ms, simAudio);
+            if (useRealHw) await hardware.playTone(info.hz, ms);
+          }
           await sleepAbortable(ms + 40, abortSignal);
+          updateState((prev) => ({ ...prev, buzzerHz: 0 }));
+          break;
+        }
+        case 'song': {
+          const songKey = block.song || 'twinkle';
+          const songDef = JUKEBOX_SONGS[songKey] || JUKEBOX_SONGS.twinkle;
+          summary.songsPlayed.add(songKey);
+          for (const step of songDef.notes) {
+            if (abortSignal.aborted) throw new Error('ABORTED');
+            summary.notesPlayed += 1;
+            if (step.ledHex) {
+              const rgb = hexToRgb(step.ledHex);
+              summary.ledColorsUsed.add(step.ledHex.toLowerCase());
+              updateState((prev) => ({ ...prev, leftLed: rgb, rightLed: rgb }));
+              if (useRealHw) await hardware.setLeds('both', rgb);
+            }
+            updateState((prev) => ({ ...prev, buzzerHz: step.hz }));
+            playSimTone(step.hz, step.ms, simAudio);
+            if (useRealHw) await hardware.playTone(step.hz, step.ms);
+            await sleepAbortable(step.ms + 35, abortSignal);
+          }
           updateState((prev) => ({ ...prev, buzzerHz: 0 }));
           break;
         }

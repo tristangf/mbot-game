@@ -23,7 +23,13 @@ import {
   executeBlockProgram,
   LED_PALETTE,
 } from '../lib/programRunner';
-import { NOTE_FREQUENCIES, SFX_SEQUENCES, speakUkAloud } from '../lib/soundAndSpeech';
+import {
+  JUKEBOX_SONGS,
+  NOTE_FREQUENCIES,
+  playSimTone,
+  SFX_SEQUENCES,
+  speakUkAloud,
+} from '../lib/soundAndSpeech';
 import type {
   ArenaToyProp,
   BlockItem,
@@ -36,6 +42,7 @@ import type {
   SavedInvention,
   SensorCondition,
   SfxKind,
+  SongKind,
   SpeedPreset,
   TurnDirection,
 } from '../types';
@@ -99,7 +106,9 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
           ]
   );
 
-  const [paletteTab, setPaletteTab] = useState<PaletteTab>('move');
+  const [paletteTab, setPaletteTab] = useState<PaletteTab>(() =>
+    mission?.isMusicQuest ? 'sound' : 'move'
+  );
   // null = add to top-level program; string = add inside container block with that ID
   const [targetContainerId, setTargetContainerId] = useState<string | null>(null);
 
@@ -336,7 +345,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
     let bgClass = 'bg-[#e8f4ff] border-[#9bc9f5]';
     if (block.kind === 'led' || block.kind === 'ledOff') bgClass = 'bg-[#f3f0ff] border-[#c4b5fd]';
-    if (block.kind === 'note' || block.kind === 'sfx') bgClass = 'bg-[#ffe9f0] border-[#f9a8c0]';
+    if (block.kind === 'note' || block.kind === 'song' || block.kind === 'sfx')
+      bgClass = 'bg-[#ffe9f0] border-[#f9a8c0]';
     if (block.kind === 'wait' || block.kind === 'repeat') bgClass = 'bg-[#fff4db] border-[#f8cc71]';
     if (block.kind === 'driveUntil' || block.kind === 'ifSensor')
       bgClass = 'bg-[#e3faf3] border-[#7ad7ba]';
@@ -479,11 +489,22 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
             {block.kind === 'note' && (
               <>
-                <span>🎹</span>
-                <span>Play Note</span>
+                <span
+                  className="w-5 h-5 rounded-full inline-block border-2 border-white shadow-xs"
+                  style={{
+                    backgroundColor:
+                      NOTE_FREQUENCIES[block.noteName || 'C4']?.color || '#f46b87',
+                  }}
+                />
+                <span>🎹 Note</span>
                 <select
                   value={block.noteName || 'C4'}
-                  onChange={(e) => updateBlockById(block.id, { noteName: e.target.value })}
+                  onChange={(e) => {
+                    const key = e.target.value;
+                    updateBlockById(block.id, { noteName: key });
+                    const hz = NOTE_FREQUENCIES[key]?.hz || 0;
+                    if (hz > 0) playSimTone(hz, 200, calibration.simAudio);
+                  }}
                   className="bg-white rounded-xl px-2 py-1 border border-[#f9a8c0] text-xs font-extrabold"
                 >
                   {Object.entries(NOTE_FREQUENCIES).map(([key, info]) => (
@@ -499,9 +520,29 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   }
                   className="bg-white rounded-xl px-2 py-1 border border-[#f9a8c0] text-xs font-extrabold"
                 >
-                  <option value="0.25">Quick</option>
-                  <option value="0.5">Normal</option>
-                  <option value="1">Long</option>
+                  <option value="0.25">Quick (¼)</option>
+                  <option value="0.5">Normal (½)</option>
+                  <option value="1">Long (1)</option>
+                </select>
+              </>
+            )}
+
+            {block.kind === 'song' && (
+              <>
+                <span>🎶</span>
+                <span>Jukebox Song</span>
+                <select
+                  value={block.song || 'twinkle'}
+                  onChange={(e) =>
+                    updateBlockById(block.id, { song: e.target.value as SongKind })
+                  }
+                  className="bg-white rounded-xl px-2 py-1 border border-[#f9a8c0] text-xs font-extrabold"
+                >
+                  {Object.entries(JUKEBOX_SONGS).map(([key, info]) => (
+                    <option key={key} value={key}>
+                      {info.emoji} {info.label}
+                    </option>
+                  ))}
                 </select>
               </>
             )}
@@ -799,13 +840,45 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             </p>
 
             {mission && (
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-extrabold bg-white/90 text-[#25304a] px-3 py-1 rounded-xl border border-black/10">
-                  🎯 Goal: {mission.goalText}
-                </span>
-                <span className="text-xs font-bold bg-white/75 text-[#5643c7] px-3 py-1 rounded-xl border border-[#7c68d8]/25">
-                  🧸 Real Floor Idea: {mission.floorTip}
-                </span>
+              <div className="mt-2 flex flex-col gap-2">
+                {mission.sheetMusicGuide && mission.sheetMusicGuide.length > 0 && (
+                  <div className="bg-white/95 rounded-2xl px-3 py-2 border-2 border-[#f9a8c0] flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-black text-[#9d174d] mr-1">
+                      🎼 Sheet Music (tap a note to hear &amp; add!):
+                    </span>
+                    {mission.sheetMusicGuide.map((item, idx) => (
+                      <button
+                        key={`${item.note}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          const hz = NOTE_FREQUENCIES[item.note]?.hz || 0;
+                          if (hz > 0) playSimTone(hz, 220, calibration.simAudio);
+                          insertBlock({
+                            id: makeBlockId(),
+                            kind: 'note',
+                            noteName: item.note,
+                            beats: 0.5,
+                          });
+                        }}
+                        className="px-2.5 py-1 rounded-xl text-white font-black text-xs shadow-xs hover:scale-105 active:scale-95 transition flex items-center gap-1"
+                        style={{ backgroundColor: item.color }}
+                        title={`Add ${item.label} (${item.note})`}
+                      >
+                        <span className="opacity-80 text-[10px]">{idx + 1}.</span>
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-extrabold bg-white/90 text-[#25304a] px-3 py-1 rounded-xl border border-black/10">
+                    🎯 Goal: {mission.goalText}
+                  </span>
+                  <span className="text-xs font-bold bg-white/75 text-[#5643c7] px-3 py-1 rounded-xl border border-[#7c68d8]/25">
+                    🧸 Real Floor Idea: {mission.floorTip}
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -1067,87 +1140,133 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             )}
 
             {paletteTab === 'sound' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertBlock({
-                      id: makeBlockId(),
-                      kind: 'sfx',
-                      sfx: 'happyChirp',
-                    })
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
-                >
-                  ➕ 🐥 Happy Chirp
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertBlock({
-                      id: makeBlockId(),
-                      kind: 'sfx',
-                      sfx: 'siren',
-                    })
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
-                >
-                  ➕ 🚨 Rescue Siren
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertBlock({
-                      id: makeBlockId(),
-                      kind: 'sfx',
-                      sfx: 'victory',
-                    })
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
-                >
-                  ➕ 🎺 Victory Fanfare
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertBlock({
-                      id: makeBlockId(),
-                      kind: 'sfx',
-                      sfx: 'bark',
-                    })
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
-                >
-                  ➕ 🐶 Guard Bark
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertBlock({
-                      id: makeBlockId(),
-                      kind: 'sfx',
-                      sfx: 'lullaby',
-                    })
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
-                >
-                  ➕ 🌙 Cosy Lullaby
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    insertBlock({
-                      id: makeBlockId(),
-                      kind: 'note',
-                      noteName: 'C4',
-                      beats: 0.5,
-                    })
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
-                >
-                  ➕ 🎹 Musical Note
-                </button>
-              </>
+              <div className="w-full flex flex-col gap-2">
+                {/* One-Tap Rainbow Piano Note Composer */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[11px] font-black text-[#9d174d] mr-0.5">
+                    🎹 Tap Note to Add:
+                  </span>
+                  {(['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'REST'] as const).map(
+                    (nKey) => {
+                      const info = NOTE_FREQUENCIES[nKey];
+                      return (
+                        <button
+                          key={nKey}
+                          type="button"
+                          onClick={() => {
+                            if (info.hz > 0) playSimTone(info.hz, 210, calibration.simAudio);
+                            insertBlock({
+                              id: makeBlockId(),
+                              kind: 'note',
+                              noteName: nKey,
+                              beats: 0.5,
+                            });
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl text-white text-xs font-black shadow-xs hover:scale-105 active:scale-95 transition"
+                          style={{ backgroundColor: info.color }}
+                        >
+                          ➕ {info.shortLabel}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+
+                {/* Jukebox Songs & Sound Effects */}
+                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-[#efe4d8]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'song',
+                        song: 'twinkle',
+                      })
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-[#7c68d8] text-white text-xs font-extrabold hover:bg-[#6852cc] transition shadow-xs"
+                  >
+                    ➕ 🎶 Jukebox Song (6 Tunes!)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'sfx',
+                        sfx: 'happyChirp',
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                  >
+                    ➕ 🐥 Chirp
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'sfx',
+                        sfx: 'siren',
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                  >
+                    ➕ 🚨 Siren
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'sfx',
+                        sfx: 'victory',
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                  >
+                    ➕ 🎺 Victory
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'sfx',
+                        sfx: 'beepHorn',
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                  >
+                    ➕ 📯 Horn
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'sfx',
+                        sfx: 'lullaby',
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                  >
+                    ➕ 🌙 Lullaby
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      insertBlock({
+                        id: makeBlockId(),
+                        kind: 'sfx',
+                        sfx: 'bark',
+                      })
+                    }
+                    className="px-2.5 py-1.5 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                  >
+                    ➕ 🐶 Bark
+                  </button>
+                </div>
+              </div>
             )}
 
             {paletteTab === 'loop' && (

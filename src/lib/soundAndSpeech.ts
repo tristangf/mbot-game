@@ -1,14 +1,21 @@
-import type { SfxKind } from '../types';
+import type { SfxKind, SongKind } from '../types';
 
-export const NOTE_FREQUENCIES: Record<string, { hz: number; label: string; color: string }> = {
-  C4: { hz: 262, label: 'Do (C)', color: '#f46b87' },
-  D4: { hz: 294, label: 'Re (D)', color: '#fb923c' },
-  E4: { hz: 330, label: 'Mi (E)', color: '#facc15' },
-  F4: { hz: 349, label: 'Fa (F)', color: '#4ade80' },
-  G4: { hz: 392, label: 'Sol (G)', color: '#2dd4bf' },
-  A4: { hz: 440, label: 'La (A)', color: '#60a5fa' },
-  B4: { hz: 494, label: 'Ti (B)', color: '#a78bfa' },
-  C5: { hz: 523, label: 'High Do!', color: '#f472b6' },
+export const NOTE_FREQUENCIES: Record<
+  string,
+  { hz: number; label: string; shortLabel: string; color: string }
+> = {
+  C4: { hz: 262, label: 'Do (C4)', shortLabel: 'Do', color: '#f46b87' },
+  D4: { hz: 294, label: 'Re (D4)', shortLabel: 'Re', color: '#fb923c' },
+  E4: { hz: 330, label: 'Mi (E4)', shortLabel: 'Mi', color: '#eab308' },
+  F4: { hz: 349, label: 'Fa (F4)', shortLabel: 'Fa', color: '#22c55e' },
+  G4: { hz: 392, label: 'Sol (G4)', shortLabel: 'Sol', color: '#14b8a6' },
+  A4: { hz: 440, label: 'La (A4)', shortLabel: 'La', color: '#3b82f6' },
+  B4: { hz: 494, label: 'Ti (B4)', shortLabel: 'Ti', color: '#8b5cf6' },
+  C5: { hz: 523, label: 'High Do (C5)', shortLabel: 'Do⁺', color: '#ec4899' },
+  D5: { hz: 587, label: 'High Re (D5)', shortLabel: 'Re⁺', color: '#f97316' },
+  E5: { hz: 659, label: 'High Mi (E5)', shortLabel: 'Mi⁺', color: '#a855f7' },
+  G5: { hz: 784, label: 'High Sol (G5)', shortLabel: 'Sol⁺', color: '#06b6d4' },
+  REST: { hz: 0, label: '🤫 Rest (Pause)', shortLabel: 'Rest', color: '#94a3b8' },
 };
 
 export const SFX_SEQUENCES: Record<
@@ -70,13 +77,118 @@ export const SFX_SEQUENCES: Record<
       { hz: 880, ms: 140 },
     ],
   },
+  beepHorn: {
+    label: 'Beep-Beep Horn',
+    emoji: '📯',
+    notes: [
+      { hz: 494, ms: 150 },
+      { hz: 0, ms: 60 },
+      { hz: 494, ms: 220 },
+    ],
+  },
+  drumRoll: {
+    label: 'Marching Beat',
+    emoji: '🥁',
+    notes: [
+      { hz: 196, ms: 100 },
+      { hz: 196, ms: 100 },
+      { hz: 262, ms: 200 },
+    ],
+  },
+};
+
+export const JUKEBOX_SONGS: Record<
+  SongKind,
+  {
+    label: string;
+    emoji: string;
+    notes: Array<{ hz: number; ms: number; ledHex?: string }>;
+  }
+> = {
+  littleLamb: {
+    label: "Lamby's Little Lamb",
+    emoji: '🐑',
+    notes: [
+      { hz: 330, ms: 240, ledHex: '#2dd4bf' },
+      { hz: 294, ms: 240, ledHex: '#f46b87' },
+      { hz: 262, ms: 240, ledHex: '#facc15' },
+      { hz: 294, ms: 240, ledHex: '#f46b87' },
+      { hz: 330, ms: 240, ledHex: '#2dd4bf' },
+      { hz: 330, ms: 240, ledHex: '#2dd4bf' },
+      { hz: 330, ms: 440, ledHex: '#7c68d8' },
+    ],
+  },
+  twinkle: {
+    label: 'Twinkle Little Star',
+    emoji: '⭐',
+    notes: [
+      { hz: 262, ms: 230, ledHex: '#facc15' },
+      { hz: 262, ms: 230, ledHex: '#facc15' },
+      { hz: 392, ms: 230, ledHex: '#38bdf8' },
+      { hz: 392, ms: 230, ledHex: '#38bdf8' },
+      { hz: 440, ms: 230, ledHex: '#f46b87' },
+      { hz: 440, ms: 230, ledHex: '#f46b87' },
+      { hz: 392, ms: 450, ledHex: '#7c68d8' },
+    ],
+  },
+  odeToJoy: {
+    label: 'Ode to Joy Anthem',
+    emoji: '🎻',
+    notes: [
+      { hz: 330, ms: 220, ledHex: '#f46b87' },
+      { hz: 330, ms: 220, ledHex: '#fb923c' },
+      { hz: 349, ms: 220, ledHex: '#facc15' },
+      { hz: 392, ms: 220, ledHex: '#22c55e' },
+      { hz: 392, ms: 220, ledHex: '#38bdf8' },
+      { hz: 349, ms: 220, ledHex: '#7c68d8' },
+      { hz: 330, ms: 220, ledHex: '#f46b87' },
+      { hz: 294, ms: 380, ledHex: '#facc15' },
+    ],
+  },
+  iceCreamVan: {
+    label: 'Ice-Cream Van Jingle',
+    emoji: '🍦',
+    notes: [
+      { hz: 523, ms: 180, ledHex: '#f46b87' },
+      { hz: 659, ms: 180, ledHex: '#38bdf8' },
+      { hz: 784, ms: 240, ledHex: '#facc15' },
+      { hz: 659, ms: 180, ledHex: '#2dd4bf' },
+      { hz: 523, ms: 340, ledHex: '#f46b87' },
+    ],
+  },
+  happyBirthday: {
+    label: 'Happy Birthday Tune',
+    emoji: '🎂',
+    notes: [
+      { hz: 262, ms: 170, ledHex: '#f46b87' },
+      { hz: 262, ms: 150, ledHex: '#facc15' },
+      { hz: 294, ms: 300, ledHex: '#38bdf8' },
+      { hz: 262, ms: 300, ledHex: '#2dd4bf' },
+      { hz: 349, ms: 300, ledHex: '#7c68d8' },
+      { hz: 330, ms: 480, ledHex: '#f46b87' },
+    ],
+  },
+  spaceMarch: {
+    label: 'Galaxy Robot March',
+    emoji: '🚀',
+    notes: [
+      { hz: 392, ms: 280, ledHex: '#7c68d8' },
+      { hz: 392, ms: 280, ledHex: '#7c68d8' },
+      { hz: 392, ms: 280, ledHex: '#7c68d8' },
+      { hz: 311, ms: 210, ledHex: '#ef4444' },
+      { hz: 466, ms: 110, ledHex: '#38bdf8' },
+      { hz: 392, ms: 420, ledHex: '#7c68d8' },
+    ],
+  },
 };
 
 let audioCtx: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
-  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const Ctx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   if (!Ctx) return null;
   if (!audioCtx) {
     audioCtx = new Ctx();
@@ -117,7 +229,9 @@ export function speakUkAloud(text: string, enabled = true): void {
   const utter = new SpeechSynthesisUtterance(cleanText);
   const voices = window.speechSynthesis.getVoices() || [];
   const ukVoice =
-    voices.find((v) => /^en-GB/i.test(v.lang) && /female|google|kate|serena|libby|sonia/i.test(v.name)) ||
+    voices.find(
+      (v) => /^en-GB/i.test(v.lang) && /female|google|kate|serena|libby|sonia/i.test(v.name)
+    ) ||
     voices.find((v) => /^en-GB/i.test(v.lang)) ||
     voices.find((v) => /^en/i.test(v.lang)) ||
     null;

@@ -11,12 +11,18 @@ import {
 } from 'lucide-react';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import { hexToRgb, LED_PALETTE, speedToPwm } from '../lib/programRunner';
-import { NOTE_FREQUENCIES, playSimTone, SFX_SEQUENCES } from '../lib/soundAndSpeech';
+import {
+  JUKEBOX_SONGS,
+  NOTE_FREQUENCIES,
+  playSimTone,
+  SFX_SEQUENCES,
+} from '../lib/soundAndSpeech';
 import type {
   ConnectionMode,
   LiveBotState,
   MbotCalibration,
   SfxKind,
+  SongKind,
   SpeedPreset,
 } from '../types';
 
@@ -154,6 +160,33 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
     window.setTimeout(() => {
       setBotState((prev) => ({ ...prev, buzzerHz: 0 }));
     }, 270);
+  };
+
+  const [playingSong, setPlayingSong] = useState<SongKind | null>(null);
+
+  const triggerJukeboxSong = async (songKey: SongKind) => {
+    if (playingSong) return;
+    const song = JUKEBOX_SONGS[songKey];
+    if (!song) return;
+    setPlayingSong(songKey);
+    try {
+      for (const step of song.notes) {
+        if (step.ledHex) {
+          const rgb = hexToRgb(step.ledHex);
+          setBotState((prev) => ({ ...prev, leftLed: rgb, rightLed: rgb }));
+          if (connectionMode !== 'disconnected') {
+            void hardware.setLeds('both', rgb);
+          }
+        }
+        playSimTone(step.hz, step.ms, calibration.simAudio);
+        if (connectionMode !== 'disconnected') {
+          void hardware.playTone(step.hz, step.ms);
+        }
+        await new Promise((r) => window.setTimeout(r, step.ms + 35));
+      }
+    } finally {
+      setPlayingSong(null);
+    }
   };
 
   const triggerSfx = async (key: SfxKind) => {
@@ -488,19 +521,43 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
             Tap keys to play live music and glow matching colours on {calibration.botName}!
           </p>
 
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 mb-3">
-            {Object.entries(NOTE_FREQUENCIES).map(([key, info]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => triggerPianoNote(key)}
-                className="h-20 rounded-2xl text-white font-black text-xs shadow-xs flex flex-col items-center justify-end pb-2.5 hover:scale-105 active:scale-95 transition"
-                style={{ backgroundColor: info.color }}
-              >
-                <span>{info.label.split(' ')[0]}</span>
-                <span className="text-[10px] opacity-85">{key}</span>
-              </button>
-            ))}
+          <div className="grid grid-cols-4 sm:grid-cols-11 gap-1.5 mb-3">
+            {Object.entries(NOTE_FREQUENCIES)
+              .filter(([key]) => key !== 'REST')
+              .map(([key, info]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => triggerPianoNote(key)}
+                  className="h-20 rounded-2xl text-white font-black text-xs shadow-xs flex flex-col items-center justify-end pb-2.5 hover:scale-105 active:scale-95 transition"
+                  style={{ backgroundColor: info.color }}
+                >
+                  <span>{info.shortLabel}</span>
+                  <span className="text-[10px] opacity-85">{key}</span>
+                </button>
+              ))}
+          </div>
+
+          <div className="mb-2.5 flex items-center gap-1.5 flex-wrap">
+            <span className="text-xs font-black text-[#5643c7] mr-1">🎶 Live Jukebox:</span>
+            {(Object.keys(JUKEBOX_SONGS) as SongKind[]).map((sk) => {
+              const info = JUKEBOX_SONGS[sk];
+              return (
+                <button
+                  key={sk}
+                  type="button"
+                  disabled={playingSong !== null}
+                  onClick={() => triggerJukeboxSong(sk)}
+                  className={`px-3 py-1.5 rounded-full border text-xs font-extrabold transition ${
+                    playingSong === sk
+                      ? 'bg-[#7c68d8] text-white border-[#5643c7] animate-pulse'
+                      : 'bg-[#f3f0ff] border-[#c4b5fd] text-[#5643c7] hover:bg-[#e5dfff] disabled:opacity-50'
+                  }`}
+                >
+                  {info.emoji} {info.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
