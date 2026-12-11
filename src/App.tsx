@@ -3,11 +3,13 @@ import {
   Award,
   Bluetooth,
   CheckCircle2,
+  Flame,
   Gamepad2,
   Heart,
   Map,
   Play,
   Sparkles,
+  Tent,
   Trash2,
   Usb,
   Volume2,
@@ -15,6 +17,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { ConnectionModal } from './components/ConnectionModal';
+import { FloorGames } from './components/FloorGames';
 import { LiveCockpit } from './components/LiveCockpit';
 import { MissionStudio } from './components/MissionStudio';
 import { RobotPetMode } from './components/RobotPetMode';
@@ -31,6 +34,7 @@ import { speakUkAloud } from './lib/soundAndSpeech';
 import type {
   BlockItem,
   ConnectionMode,
+  FloorGameCard,
   LiveBotState,
   MbotCalibration,
   Mission,
@@ -65,7 +69,7 @@ const DEFAULT_PROGRESS: UserProgress = {
   unlockedHats: ['🎀'],
 };
 
-type ActiveTab = 'map' | 'studio' | 'cockpit' | 'pet' | 'stickers';
+type ActiveTab = 'map' | 'studio' | 'cockpit' | 'floor' | 'pet' | 'stickers';
 
 const FRIEND_QUOTES = [
   { friend: 'chicky' as const, text: '“Ready to make your mBot sing and sparkle, Ilse?” — Chicky ✨' },
@@ -168,15 +172,44 @@ export function App() {
     setCalibration((prev) => ({ ...prev, ...patch }));
   };
 
+  const [todayKey] = useState(() => new Date().toISOString().slice(0, 10));
+  const dailyMission = (() => {
+    let hash = 0;
+    for (let i = 0; i < todayKey.length; i++) {
+      hash = (hash * 31 + todayKey.charCodeAt(i)) % MISSIONS.length;
+    }
+    return MISSIONS[Math.abs(hash) % MISSIONS.length];
+  })();
+
   const handleMissionCompleted = (mission: Mission) => {
     setProgress((prev) => {
-      if (prev.completedMissionIds.includes(mission.id)) {
+      const firstTime = !prev.completedMissionIds.includes(mission.id);
+      const isDailyBonus = mission.id === dailyMission.id && prev.dailyCompletedDate !== todayKey;
+      if (!firstTime && !isDailyBonus) {
         return prev;
       }
+      const nextCompleted = firstTime
+        ? [...prev.completedMissionIds, mission.id]
+        : prev.completedMissionIds;
+      const bonusStars = (firstTime ? mission.starsReward : 0) + (isDailyBonus ? 10 : 0);
       return {
         ...prev,
-        stars: prev.stars + mission.starsReward,
-        completedMissionIds: [...prev.completedMissionIds, mission.id],
+        stars: prev.stars + bonusStars,
+        completedMissionIds: nextCompleted,
+        dailyCompletedDate: isDailyBonus ? todayKey : prev.dailyCompletedDate,
+        dailyStreak: isDailyBonus ? (prev.dailyStreak || 0) + 1 : prev.dailyStreak,
+      };
+    });
+  };
+
+  const handleCompleteFloorGame = (card: FloorGameCard) => {
+    setProgress((prev) => {
+      const doneList = prev.completedFloorGameIds || [];
+      if (doneList.includes(card.id)) return prev;
+      return {
+        ...prev,
+        stars: prev.stars + card.starsReward,
+        completedFloorGameIds: [...doneList, card.id],
       };
     });
   };
@@ -246,6 +279,7 @@ export function App() {
                 { id: 'map', label: 'Worlds', icon: Map },
                 { id: 'studio', label: 'Free Lab', icon: Wrench },
                 { id: 'cockpit', label: 'Drive & Piano', icon: Gamepad2 },
+                { id: 'floor', label: 'Floor Games', icon: Tent },
                 { id: 'pet', label: 'Robot Pet', icon: Heart },
                 { id: 'stickers', label: 'Stickers', icon: Award },
               ] as const
@@ -416,6 +450,50 @@ export function App() {
                   ))}
                 </div>
               </div>
+            </section>
+
+            {/* Daily Robot Challenge Card */}
+            <section className="rounded-3xl border-2 border-[#f8cc71] bg-gradient-to-r from-[#fff9e6] to-[#fff1f5] p-4 shadow-xs flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-3">
+                <img
+                  src={TOY_FRIENDS[dailyMission.host].pose}
+                  alt={TOY_FRIENDS[dailyMission.host].name}
+                  className="w-12 h-12 object-contain bg-white rounded-2xl p-1 border border-[#f8cc71]"
+                />
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-full bg-[#f59e0b] text-white">
+                      🌟 Today&apos;s Daily Robot Challenge
+                    </span>
+                    {(progress.dailyStreak || 0) > 0 && (
+                      <span className="text-xs font-black text-[#d94867] flex items-center gap-1">
+                        <Flame className="w-3.5 h-3.5 fill-current" />
+                        {progress.dailyStreak} Day Streak!
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-black text-sm md:text-base text-[#25304a] mt-0.5">
+                    {dailyMission.title}{' '}
+                    <span className="text-xs font-bold text-[#6d7891]">
+                      — with {TOY_FRIENDS[dailyMission.host].name}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {progress.dailyCompletedDate === todayKey ? (
+                <span className="px-4 py-2 rounded-2xl bg-[#d1fae5] text-[#065f46] text-xs font-black flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" /> Daily +10⭐ Bonus Earned!
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openMission(dailyMission)}
+                  className="px-4 py-2 rounded-2xl bg-[#7c68d8] hover:bg-[#6954c9] text-white text-xs font-black shadow-xs transition"
+                >
+                  Play Daily Quest (+10⭐ Bonus!) ➔
+                </button>
+              )}
             </section>
 
             {/* Saved Inventions Shelf (if Ilse has saved any custom creations) */}
@@ -600,6 +678,17 @@ export function App() {
             botState={botState}
             setBotState={setBotState}
             onOpenConnectModal={() => setConnectModalOpen(true)}
+            onSendSongToStudio={(songBlocks) => openMission(null, songBlocks)}
+          />
+        )}
+
+        {/* ===================== TAB 3B: LIVING-ROOM FLOOR GAMES ===================== */}
+        {tab === 'floor' && (
+          <FloorGames
+            completedFloorIds={progress.completedFloorGameIds || []}
+            calibration={calibration}
+            onCompleteFloorGame={handleCompleteFloorGame}
+            onOpenFreeLab={() => openMission(null)}
           />
         )}
 
@@ -640,6 +729,8 @@ export function App() {
         deviceLabel={deviceLabel}
         calibration={calibration}
         onUpdateCalibration={updateCalibration}
+        progress={progress}
+        onImportProgress={(next) => setProgress(next)}
       />
     </div>
   );

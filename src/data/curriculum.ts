@@ -1,5 +1,13 @@
 import { NOTE_FREQUENCIES } from '../lib/soundAndSpeech';
-import type { BlockItem, Mission, StickerBadge, ToyFriend, ToyFriendId, WorldDef } from '../types';
+import type {
+  BlockItem,
+  FloorGameCard,
+  Mission,
+  StickerBadge,
+  ToyFriend,
+  ToyFriendId,
+  WorldDef,
+} from '../types';
 
 export const TOY_FRIENDS: Record<ToyFriendId, ToyFriend> = {
   chicky: {
@@ -1871,4 +1879,91 @@ export const BOT_HATS = [
   { id: '🚀', label: 'Space Helmet', starsNeeded: 120 },
   { id: '🦄', label: 'Unicorn Horn', starsNeeded: 175 },
   { id: '🎸', label: 'Rockstar Star', starsNeeded: 240 },
+];
+
+export const FLOOR_GAMES: FloorGameCard[] = [
+  {
+    id: 'fg-tunnel',
+    title: 'Cardboard Cave Headlight Quest',
+    icon: '📦',
+    host: 'octy',
+    starsReward: 15,
+    itemsNeeded: ['1 cardboard box or chair blanket tunnel', 'Lamby waiting at the exit'],
+    steps: [
+      'Prop up a cardboard box or drape a blanket over two chairs to make a dark cave tunnel.',
+      'Code mBot to drive slowly forward while checking "If Room is Dark" inside a Repeat loop.',
+      'Watch mBot automatically switch on bright headlights and sing a tune inside the dark tunnel!',
+    ],
+    codingIdea: 'Repeat 6 → [ Drive Forward 0.5s + If Room is Dark → Snow White Lights + Note ]',
+  },
+  {
+    id: 'fg-bowling',
+    title: 'Paper-Cup Musical Bowling!',
+    icon: '🎳',
+    host: 'enid',
+    starsReward: 15,
+    itemsNeeded: ['3 or 6 light paper/plastic cups', 'Chicky as the referee'],
+    steps: [
+      'Stack 3 or 6 paper cups in a pyramid 80 cm across the floor.',
+      'Aim mBot carefully! Program a 3-note Traffic-Light countdown, then Turbo Forward for 2 seconds + Victory Fanfare!',
+      'Count how many cups mBot bowls down in one strike!',
+    ],
+    codingIdea: 'Traffic-Light Notes → Drive Forward (Turbo, 2s) → Victory Fanfare!',
+  },
+  {
+    id: 'fg-musical-statues',
+    title: 'Family Musical Statues Spin!',
+    icon: '🕺',
+    host: 'chicky',
+    starsReward: 15,
+    itemsNeeded: ['Chicky, Enid, Octy, Lamby & family sitting in a circle'],
+    steps: [
+      'Place mBot in the middle of the carpet surrounded by people and plushies.',
+      'Code mBot to glow Green, play a Jukebox Song, and Disco Spin — then suddenly flash Fire Red and Stop!',
+      'Whoever mBot’s ultrasonic eyes point at when it turns Red gets to do a silly dance!',
+    ],
+    codingIdea: 'Emerald Light → Jukebox Song → Disco Spin → Stop → Fire Red Light + Horn!',
+  },
+  {
+    id: 'fg-tape-maze',
+    title: "Enid's Painter's-Tape Floor Maze",
+    icon: '🗺️',
+    host: 'enid',
+    starsReward: 20,
+    itemsNeeded: ['Masking/painter’s tape (or books as walls)', 'A ruler or tape measure'],
+    steps: [
+      'Lay out an L-shaped or Z-shaped corridor on the floor about 30 cm wide, with Octy at the finish.',
+      'Measure each straight stretch in cm and estimate how many seconds mBot needs.',
+      'Code the whole path in Free Lab and press Run on Real mBot — can it reach Octy hands-free without touching a wall?',
+    ],
+    codingIdea: 'Chain Forward + 90° Turn blocks, ending with Drive Until Friend Near → Ode to Joy!',
+  },
+  {
+    id: 'fg-air-band',
+    title: 'Two-Hand Air-Piano Duet!',
+    icon: '🎶',
+    host: 'octy',
+    starsReward: 15,
+    itemsNeeded: ['Just your two hands and real mBot connected via Bluetooth/USB!'],
+    steps: [
+      'Load your Ultrasonic Music Box (Quest 4.4) or build a 3-zone distance loop (< 15 cm High Mi, < 30 cm Sol, Clear Low Do).',
+      'Sit in front of mBot’s eyes and move a plushie closer and further like an orchestra conductor.',
+      'Perform a hands-free robot concert for Mum or Dad!',
+    ],
+    codingIdea: 'Repeat 8 → [ If Friend Near 15cm → High Do, If Path Clear → Sol ]',
+  },
+  {
+    id: 'fg-plushie-taxi',
+    title: 'Four-Stop Plushie Ice-Cream Taxi',
+    icon: '🍦',
+    host: 'lamby',
+    starsReward: 20,
+    itemsNeeded: ['Chicky, Enid, Octy & Lamby placed at 4 stations around the room'],
+    steps: [
+      'Open the Drive & Piano Cockpit and start the Slalom Stopwatch.',
+      'Drive mBot to all 4 plushies in order — at each stop, play a different Jukebox Song for that friend!',
+      'Stop the timer when you return home and try to beat your family record!',
+    ],
+    codingIdea: 'Use Live Drive & Piano + Jukebox Songs + Slalom Stopwatch!',
+  },
 ];

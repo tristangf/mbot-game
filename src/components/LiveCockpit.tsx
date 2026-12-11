@@ -4,11 +4,15 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Circle,
   Play,
   RotateCcw,
+  Sparkles,
   Square,
   Timer,
+  Trash2,
 } from 'lucide-react';
+import { makeBlockId } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import { hexToRgb, LED_PALETTE, speedToPwm } from '../lib/programRunner';
 import {
@@ -18,6 +22,7 @@ import {
   SFX_SEQUENCES,
 } from '../lib/soundAndSpeech';
 import type {
+  BlockItem,
   ConnectionMode,
   LiveBotState,
   MbotCalibration,
@@ -33,6 +38,7 @@ interface LiveCockpitProps {
   botState: LiveBotState;
   setBotState: React.Dispatch<React.SetStateAction<LiveBotState>>;
   onOpenConnectModal: () => void;
+  onSendSongToStudio: (blocks: BlockItem[]) => void;
 }
 
 export const LiveCockpit: React.FC<LiveCockpitProps> = ({
@@ -42,9 +48,13 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
   botState,
   setBotState,
   onOpenConnectModal,
+  onSendSongToStudio,
 }) => {
   const [speed, setSpeed] = useState<SpeedPreset>('normal');
   const [activeDir, setActiveDir] = useState<string | null>(null);
+  const [isRecordingSong, setIsRecordingSong] = useState(false);
+  const [recordedNotes, setRecordedNotes] = useState<string[]>([]);
+  const [replayingCustom, setReplayingCustom] = useState(false);
 
   // Obstacle Course Stopwatch
   const [stopwatchMs, setStopwatchMs] = useState(0);
@@ -150,6 +160,9 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
   const triggerPianoNote = async (noteKey: string) => {
     const info = NOTE_FREQUENCIES[noteKey];
     if (!info) return;
+    if (isRecordingSong) {
+      setRecordedNotes((prev) => [...prev.slice(-23), noteKey]);
+    }
     const rgb = hexToRgb(info.color);
     playSimTone(info.hz, 260, calibration.simAudio);
     setBotState((prev) => ({ ...prev, leftLed: rgb, rightLed: rgb, buzzerHz: info.hz }));
@@ -514,12 +527,106 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
       {/* Rainbow Robot Piano & Instant LED Mixer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 bg-white rounded-3xl border-2 border-[#eee6dc] p-5 shadow-sm">
-          <h3 className="font-black text-base text-[#25304a] mb-1">
-            🎹 Rainbow Buzzer Piano &amp; Soundboard
-          </h3>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+            <h3 className="font-black text-base text-[#25304a]">
+              🎹 Rainbow Buzzer Piano &amp; Song Recorder
+            </h3>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setIsRecordingSong((r) => !r)}
+                className={`px-3 py-1 rounded-full text-xs font-extrabold flex items-center gap-1 border transition ${
+                  isRecordingSong
+                    ? 'bg-[#ef4444] text-white border-[#dc2626] animate-pulse'
+                    : 'bg-[#fff1f2] text-[#be123c] border-[#fda4af] hover:bg-[#ffe4e6]'
+                }`}
+              >
+                <Circle className="w-3 h-3 fill-current" />
+                {isRecordingSong ? 'Recording... (Tap to Stop)' : 'Record My Song'}
+              </button>
+              {recordedNotes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const generated: BlockItem[] = recordedNotes.flatMap((nKey) => {
+                      const info = NOTE_FREQUENCIES[nKey] || NOTE_FREQUENCIES.C4;
+                      return [
+                        {
+                          id: makeBlockId(),
+                          kind: 'led' as const,
+                          ledSide: 'both' as const,
+                          colorHex: info.color,
+                          colorName: info.shortLabel,
+                        },
+                        {
+                          id: makeBlockId(),
+                          kind: 'note' as const,
+                          noteName: nKey,
+                          beats: 0.5,
+                        },
+                      ];
+                    });
+                    onSendSongToStudio(generated);
+                  }}
+                  className="px-3 py-1 rounded-full bg-[#7c68d8] hover:bg-[#6954c9] text-white text-xs font-extrabold flex items-center gap-1 shadow-xs"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Turn Into Blocks ({recordedNotes.length})
+                </button>
+              )}
+            </div>
+          </div>
           <p className="text-xs font-bold text-[#6d7891] mb-3">
-            Tap keys to play live music and glow matching colours on {calibration.botName}!
+            Tap keys to play live music on {calibration.botName} — or hit Record to turn your tune into coding blocks!
           </p>
+
+          {recordedNotes.length > 0 && (
+            <div className="mb-3 rounded-2xl bg-[#fbf8f4] border border-[#ebe2d8] p-2.5 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap">
+                <span className="text-[11px] font-black text-[#25304a] mr-1">🎼 Your Tune:</span>
+                {recordedNotes.map((nk, idx) => {
+                  const inf = NOTE_FREQUENCIES[nk];
+                  return (
+                    <span
+                      key={`${nk}-${idx}`}
+                      className="px-2 py-0.5 rounded-lg text-white text-[11px] font-black"
+                      style={{ backgroundColor: inf?.color || '#f46b87' }}
+                    >
+                      {inf?.shortLabel || nk}
+                    </span>
+                  );
+                })}
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={replayingCustom}
+                  onClick={async () => {
+                    setReplayingCustom(true);
+                    try {
+                      for (const nk of recordedNotes) {
+                        await triggerPianoNote(nk);
+                        await new Promise((r) => window.setTimeout(r, 290));
+                      }
+                    } finally {
+                      setReplayingCustom(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-[#158062] text-white text-[11px] font-extrabold flex items-center gap-1 disabled:opacity-50"
+                >
+                  <Play className="w-3 h-3 fill-current" /> Play
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRecordedNotes([])}
+                  className="p-1 rounded-lg text-[#9ca3af] hover:text-[#d94867]"
+                  title="Clear recorded notes"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-4 sm:grid-cols-11 gap-1.5 mb-3">
             {Object.entries(NOTE_FREQUENCIES)

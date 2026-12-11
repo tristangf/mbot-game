@@ -200,9 +200,23 @@ export interface StickerBadge {
   unlockCheck: (profile: UserProgress) => boolean;
 }
 
+export interface FloorGameCard {
+  id: string;
+  title: string;
+  icon: string;
+  host: ToyFriendId;
+  starsReward: number;
+  itemsNeeded: string[];
+  steps: string[];
+  codingIdea: string;
+}
+
 export interface UserProgress {
   stars: number;
   completedMissionIds: string[];
+  completedFloorGameIds?: string[];
+  dailyCompletedDate?: string;
+  dailyStreak?: number;
   savedInventions: SavedInvention[];
   petHappiness: number;
   cockpitVisits: number;

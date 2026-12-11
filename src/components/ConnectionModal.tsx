@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Bluetooth, CheckCircle2, Settings, Usb, Wrench, X } from 'lucide-react';
+import { Bluetooth, CheckCircle2, Download, Settings, Upload, Usb, Wrench, X } from 'lucide-react';
 import { MbotHardwareDriver } from '../lib/mbotHardware';
-import type { ConnectionMode, MbotCalibration } from '../types';
+import type { ConnectionMode, MbotCalibration, UserProgress } from '../types';
 
 interface ConnectionModalProps {
   isOpen: boolean;
@@ -11,6 +11,8 @@ interface ConnectionModalProps {
   deviceLabel: string;
   calibration: MbotCalibration;
   onUpdateCalibration: (patch: Partial<MbotCalibration>) => void;
+  progress: UserProgress;
+  onImportProgress: (next: UserProgress) => void;
 }
 
 export const ConnectionModal: React.FC<ConnectionModalProps> = ({
@@ -21,6 +23,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
   deviceLabel,
   calibration,
   onUpdateCalibration,
+  progress,
+  onImportProgress,
 }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<'usb' | 'ble' | null>(null);
@@ -264,6 +268,59 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     ))}
                   </select>
                 </label>
+              </div>
+
+              <div className="pt-2 border-t border-[#ebe2d8] flex items-center justify-between gap-2 flex-wrap">
+                <span className="font-bold text-[#25304a]">
+                  💾 Backup {calibration.commanderName}&apos;s Stars &amp; Saved Inventions:
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob(
+                        [JSON.stringify({ calibration, progress }, null, 2)],
+                        { type: 'application/json' }
+                      );
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${calibration.commanderName.toLowerCase()}-mbot-backup.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-[#dfd5c9] font-extrabold flex items-center gap-1 hover:border-[#7c68d8]"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Save Backup
+                  </button>
+                  <label className="px-2.5 py-1 rounded-lg bg-white border border-[#dfd5c9] font-extrabold flex items-center gap-1 hover:border-[#7c68d8] cursor-pointer">
+                    <Upload className="w-3.5 h-3.5" /> Restore
+                    <input
+                      type="file"
+                      accept="application/json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          try {
+                            const parsed = JSON.parse(String(reader.result));
+                            if (parsed?.progress && Array.isArray(parsed.progress.completedMissionIds)) {
+                              onImportProgress(parsed.progress);
+                            }
+                            if (parsed?.calibration) {
+                              onUpdateCalibration(parsed.calibration);
+                            }
+                          } catch {
+                            setErrorMsg('Could not read backup JSON file.');
+                          }
+                        };
+                        reader.readAsText(file);
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
 
               <div className="pt-2 border-t border-[#ebe2d8] text-[#4b5563] leading-relaxed">

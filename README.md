@@ -4,16 +4,18 @@ A custom Chromebook learning app for **Ilse** and her **Makeblock mBot v1**, sta
 
 ## ✨ What's Inside
 
-1. **5 Progressive Learning Worlds (16 Story Quests)**
-   - **World 1 — Chicky's Light & Music Disco**: Left/Right RGB LED mixing, rescue sirens, 4-note melodies & choreography (*Sequencing & Timing*).
-   - **World 2 — Enid's Precision Pilot Track**: Parcel delivery, `Repeat 4` Year 3 geometry squares & living-room plushie slaloms (*Loops & Spatial Maths*).
-   - **World 3 — Octy's Super Senses Lab**: Ultrasonic sonar gentle braking (`Drive Until Friend Near`), automatic dark-room night-lights & watchdog alerts (*Sensors & `If` Conditionals*).
-   - **World 4 — Lamby's Smart Rescue Rangers**: Black-tape cliff brakes & autonomous turn-and-scan rescues (*Line Follower + Multi-Sensor Loops*).
-   - **World 5 — All-Friends Inventor Showcase**: Hands-free Jedi Force-Hand trick, 4-corner rainbow parades & Grand Robot Show.
+1. **6 Progressive Learning Worlds (30 Story & Music Quests + Daily Challenge)**
+   - **World 1 — Chicky's Light & Disco Studio**: Left/Right RGB LED mixing, rescue sirens, Grand Prix traffic-light countdowns, 4-note melodies & choreography (*Sequencing & Timing*).
+   - **World 2 — Octy & Chicky's Robot Music Band 🎹**: Colour-coded tap-to-add sheet music for *Lamby's Little Lamb*, *Twinkle Twinkle Starlight*, *Brother Chicky Musical Loops (`Repeat 2`)*, *Ice-Cream Van Delivery*, and *Ode to Joy Marching Band* (*Melodies, Rhythm & Musical Loops*).
+   - **World 3 — Enid's Precision Pilot Track**: Parcel delivery, `Repeat 4` Year 3 geometry squares, `Repeat 3` musical bell triangles, slaloms & reverse-beeping lorry parking (*Loops & Spatial Maths*).
+   - **World 4 — Octy's Super Senses Lab**: Ultrasonic sonar gentle braking (`Drive Until Friend Near`), automatic dark-room lullabies, bright-room sunrise bugle calls, hands-free **Ultrasonic Theremin Music Box** & watchdog alerts (*Sensors & `If` Conditionals*).
+   - **World 5 — Lamby's Smart Rescue Rangers**: Black-tape cliff brakes, musical bumper-car rings, birthday cake deliveries & autonomous turn-and-scan rescues (*Line Follower + Multi-Sensor Loops*).
+   - **World 6 — All-Friends Grand Concert Stage**: Hands-free Jedi Force-Hand trick, family Musical Freeze-Tag party game, Singing Night Lighthouse, 4-corner rainbow symphonies & Grand Robot Concert.
 2. **2D Interactive Virtual mBot Rug**: Test every program on screen first—drag Chicky, Enid, Octy, and Lamby into the ultrasonic beam, toggle **Day/Night Room**, and add **Black Floor Tape**!
-3. **Live Drive Cockpit, Rainbow Buzzer Piano & Obstacle Stopwatch**: Drive with touch buttons or Chromebook Arrow/WASD keys, watch live ultrasonic/line/light sensor gauges, play live glowing notes on mBot's buzzer, and time living-room slalom laps.
-4. **Interactive Robot Pet Mode**: Animated robot pet face on screen paired live with real mBot sensors (pet its ultrasonic nose to make it giggle & wiggle, or dim the room lights for a purple bedtime lullaby!).
-5. **Ilse's Robotics Sticker Book & Hat Wardrobe**: Unlock 10 Clubhouse stickers (with UK English Read-Aloud cheers!) and dress up mBot with bows, crowns, and space helmets.
+3. **Live Drive Cockpit, Piano-to-Blocks Song Recorder, Jukebox & Stopwatch**: Drive with touch buttons or Chromebook Arrow/WASD keys, hit **Record My Song** on the 11-note Rainbow Buzzer Piano to convert melodies straight into coding blocks, play 6 full LED-synced Jukebox tunes, and time living-room slalom laps.
+4. **Living-Room Floor Challenge Cards**: 6 hands-on family robotics games using cardboard tunnels, paper-cup bowling, painter's tape mazes, and her plushies!
+5. **Interactive Robot Pet Mode**: Animated robot pet face on screen paired live with real mBot sensors (pet its ultrasonic nose to make it giggle & wiggle, or dim the room lights for a purple bedtime lullaby!).
+6. **Ilse's Robotics Sticker Book & Hat Wardrobe**: Unlock 12 Clubhouse stickers (with UK English Read-Aloud cheers!) and dress up mBot with bows, crowns, DJ headphones, rockstar stars, and space helmets.
 
 ---
 
