@@ -142,8 +142,8 @@ export class MbotHardwareDriver {
     this.setMode('usb', 'USB Cable (booting mBot...)');
     this.startSerialReadLoop();
 
-    // Opening USB serial pulses DTR and resets mCore's Optiboot bootloader (~1.8s)
-    await new Promise((r) => window.setTimeout(r, 1850));
+    // Opening USB serial pulses DTR and resets mCore's Optiboot + startup chime (~2.5s)
+    await new Promise((r) => window.setTimeout(r, 2600));
     if (this.mode !== 'usb') return;
 
     // Ping Online Firmware version (DEV_VERSION = 0)
