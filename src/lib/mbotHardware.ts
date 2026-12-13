@@ -37,11 +37,13 @@ interface WebBluetoothDevice extends EventTarget {
   gatt?: WebBluetoothServer;
 }
 
+const IDX_VERSION = 0x10;
 const IDX_ULTRASONIC = 0x11;
 const IDX_LINE = 0x12;
 const IDX_LIGHT = 0x13;
 const IDX_BUTTON_PUSH = 0x80;
 
+const DEV_VERSION = 0;
 const DEV_ULTRASONIC = 1;
 const DEV_LIGHT = 3;
 const DEV_JOYSTICK = 5;
@@ -81,6 +83,7 @@ export class MbotHardwareDriver {
   private bleTxChar: WebBluetoothCharacteristic | null = null;
 
   private rxBuffer: number[] = [];
+  private firmwareResponded = false;
   private writeChain: Promise<void> = Promise.resolve();
   private pollTimer: number | null = null;
   private pollStep = 0;
@@ -135,8 +138,24 @@ export class MbotHardwareDriver {
 
     this.serialPort = port;
     this.rxBuffer = [];
-    this.setMode('usb', 'USB Cable (115200)');
+    this.firmwareResponded = false;
+    this.setMode('usb', 'USB Cable (booting mBot...)');
     this.startSerialReadLoop();
+
+    // Opening USB serial pulses DTR and resets mCore's Optiboot bootloader (~1.8s)
+    await new Promise((r) => window.setTimeout(r, 1850));
+    if (this.mode !== 'usb') return;
+
+    // Ping Online Firmware version (DEV_VERSION = 0)
+    await this.enqueuePacket(new Uint8Array([0xff, 0x55, 0x03, IDX_VERSION, ACT_GET, DEV_VERSION]));
+    await new Promise((r) => window.setTimeout(r, 400));
+
+    this.setMode(
+      'usb',
+      this.firmwareResponded
+        ? 'USB Cable (Online Firmware OK)'
+        : 'USB Cable (Update Online Firmware!)'
+    );
     this.startSensorPolling();
 
     // Friendly hello chime + green blink on real mBot!
@@ -342,12 +361,23 @@ export class MbotHardwareDriver {
 
       // Check for callOK: FF 55 0D 0A
       if (this.rxBuffer[2] === 0x0d && this.rxBuffer[3] === 0x0a) {
+        this.firmwareResponded = true;
         this.rxBuffer.splice(0, 4);
         continue;
       }
 
       const idx = this.rxBuffer[2];
       const dataType = this.rxBuffer[3];
+      this.firmwareResponded = true;
+
+      if (dataType === 4) {
+        // String response (e.g. firmware version): FF 55 idx 04 len ...bytes 0D 0A
+        if (this.rxBuffer.length < 5) return;
+        const strLen = this.rxBuffer[4];
+        if (this.rxBuffer.length < 7 + strLen) return;
+        this.rxBuffer.splice(0, 7 + strLen);
+        continue;
+      }
 
       if (dataType === 1) {
         // 1-byte value: FF 55 idx 01 val 0D 0A (7 bytes)
