@@ -319,6 +319,16 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                 <p className="text-[11px] text-[#6d7891]">
                   Chromebook tip: Enable <strong>Settings → Accessibility → Text-to-Speech → Natural voices</strong> for the warmest offline UK voices!
                 </p>
+                <label className="flex items-center gap-2 text-xs font-extrabold text-[#25304a] cursor-pointer mt-1">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(calibration.readQuestionOnly)}
+                    onChange={(e) =>
+                      onUpdateCalibration({ readQuestionOnly: e.target.checked })
+                    }
+                  />
+                  <span>📖 Question / Goal Only mode (only read out the mission goal, skip extra chatter &amp; story)</span>
+                </label>
               </div>
 
               <div className="pt-2 border-t border-[#ebe2d8] flex items-center justify-between gap-2 flex-wrap">

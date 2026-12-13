@@ -415,12 +415,16 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             spread: 70,
             origin: { y: 0.65 },
           });
-          speakUkAloud(
-            `${hostFriend.cheer} ${result.feedback}`,
-            calibration.voiceEnabled
-          );
+          if (!calibration.readQuestionOnly) {
+            speakUkAloud(
+              `${hostFriend.cheer} ${result.feedback}`,
+              calibration.voiceEnabled
+            );
+          }
         } else {
-          speakUkAloud(result.feedback, calibration.voiceEnabled);
+          if (!calibration.readQuestionOnly) {
+            speakUkAloud(result.feedback, calibration.voiceEnabled);
+          }
         }
       }
     } catch {
@@ -1031,7 +1035,9 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             onClick={() =>
               speakUkAloud(
                 mission
-                  ? `${mission.title}. ${mission.story} Your goal is: ${mission.goalText}`
+                  ? calibration.readQuestionOnly
+                    ? mission.goalText
+                    : `${mission.title}. ${mission.story} Your goal is: ${mission.goalText}`
                   : `Welcome to your Free Robot Lab, ${calibration.commanderName}! Build any invention you can imagine!`,
                 true
               )
@@ -1039,7 +1045,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             className="px-3.5 py-2 rounded-2xl bg-white border-2 border-[#eee6dc] text-xs font-extrabold text-[#25304a] flex items-center gap-1.5 hover:border-[#7c68d8]"
           >
             <Volume2 className="w-4 h-4 text-[#7c68d8]" />
-            Read Aloud
+            {calibration.readQuestionOnly ? 'Read Goal Only' : 'Read Aloud'}
           </button>
 
           {mission && (
@@ -1048,7 +1054,9 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
               onClick={() => {
                 const next = !showHint;
                 setShowHint(next);
-                if (next) speakUkAloud(`Hint from ${hostFriend.name}: ${mission.hint}`, calibration.voiceEnabled);
+                if (next && !calibration.readQuestionOnly) {
+                  speakUkAloud(`Hint from ${hostFriend.name}: ${mission.hint}`, calibration.voiceEnabled);
+                }
               }}
               className="px-3.5 py-2 rounded-2xl bg-white border-2 border-[#eee6dc] text-xs font-extrabold text-[#d94867] flex items-center gap-1.5 hover:border-[#f46b87]"
             >

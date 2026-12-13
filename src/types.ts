@@ -32,6 +32,7 @@ export interface MbotCalibration {
   simAudio: boolean;
   voiceEnabled: boolean;
   preferredVoiceName?: string;
+  readQuestionOnly?: boolean;
 }
 
 export interface RgbColor {
