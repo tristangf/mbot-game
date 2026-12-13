@@ -287,6 +287,8 @@ export function speakUkAloud(text: string, enabled = true, overrideVoiceName?: s
   window.speechSynthesis.cancel();
   const cleanText = text
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/\bIlse['’]s\b/gi, "Ill-see's")
+    .replace(/\bIlse\b/gi, 'Ill-see')
     .replace(/\s+/g, ' ')
     .trim();
   if (!cleanText) return;
