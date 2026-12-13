@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Bluetooth, CheckCircle2, Download, Settings, Upload, Usb, Wrench, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Bluetooth, CheckCircle2, Download, Settings, Upload, Usb, Volume2, Wrench, X } from 'lucide-react';
 import { MbotHardwareDriver } from '../lib/mbotHardware';
+import { listEnglishVoices, speakUkAloud } from '../lib/soundAndSpeech';
 import type { ConnectionMode, MbotCalibration, UserProgress } from '../types';
 
 interface ConnectionModalProps {
@@ -29,6 +30,17 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<'usb' | 'ble' | null>(null);
   const [showParentSettings, setShowParentSettings] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listEnglishVoices());
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const sync = () => setVoices(listEnglishVoices());
+    sync();
+    window.speechSynthesis?.addEventListener?.('voiceschanged', sync);
+    return () => {
+      window.speechSynthesis?.removeEventListener?.('voiceschanged', sync);
+    };
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -268,6 +280,45 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     ))}
                   </select>
                 </label>
+              </div>
+
+              <div className="pt-2 border-t border-[#ebe2d8] flex flex-col gap-1.5">
+                <span className="font-bold text-[#25304a]">
+                  🗣️ Storybook Read-Aloud Voice:
+                </span>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    aria-label="Storybook Read-Aloud Voice"
+                    value={calibration.preferredVoiceName || ''}
+                    onChange={(e) =>
+                      onUpdateCalibration({ preferredVoiceName: e.target.value })
+                    }
+                    className="flex-1 min-w-[200px] bg-white rounded-lg px-2.5 py-1.5 border border-[#dfd5c9] font-extrabold text-xs text-[#25304a]"
+                  >
+                    <option value="">✨ Auto (Best Natural UK Voice)</option>
+                    {voices.map((v) => (
+                      <option key={`${v.name}-${v.lang}`} value={v.name}>
+                        {v.name} ({v.lang})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakUkAloud(
+                        `Hi ${calibration.commanderName}! Chicky, Enid, Octy and Lamby are ready for a robotics adventure!`,
+                        true,
+                        calibration.preferredVoiceName || ''
+                      )
+                    }
+                    className="px-3 py-1.5 rounded-lg bg-[#f3f0ff] border border-[#c4b5fd] text-[#5643c7] font-extrabold text-xs flex items-center gap-1 hover:bg-[#e5deff]"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" /> Test Voice
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#6d7891]">
+                  Chromebook tip: Enable <strong>Settings → Accessibility → Text-to-Speech → Natural voices</strong> for the warmest offline UK voices!
+                </p>
               </div>
 
               <div className="pt-2 border-t border-[#ebe2d8] flex items-center justify-between gap-2 flex-wrap">

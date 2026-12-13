@@ -31,7 +31,7 @@ import {
   WORLDS,
 } from './data/curriculum';
 import { MbotHardwareDriver } from './lib/mbotHardware';
-import { speakUkAloud } from './lib/soundAndSpeech';
+import { setPreferredVoiceName, speakUkAloud } from './lib/soundAndSpeech';
 import type {
   BlockItem,
   ConnectionMode,
@@ -150,6 +150,7 @@ export function App() {
   );
 
   useEffect(() => {
+    setPreferredVoiceName(calibration.preferredVoiceName);
     hardware.setCalibration(calibration);
   }, [hardware, calibration]);
 

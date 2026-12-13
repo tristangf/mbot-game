@@ -221,28 +221,86 @@ export function playSimTone(hz: number, durationMs: number, enabled = true): voi
   osc.stop(now + durSec + 0.02);
 }
 
-export function speakUkAloud(text: string, enabled = true): void {
+let preferredVoiceName = '';
+let cachedVoices: SpeechSynthesisVoice[] = [];
+
+function scoreVoice(v: SpeechSynthesisVoice): number {
+  const name = v.name.toLowerCase();
+  const lang = v.lang.toLowerCase();
+  let score = 0;
+
+  if (lang.startsWith('en-gb')) score += 60;
+  else if (lang.startsWith('en-au') || lang.startsWith('en-ie') || lang.startsWith('en-nz')) score += 35;
+  else if (lang.startsWith('en')) score += 20;
+  else return -1000;
+
+  // Strongly prefer Neural / Natural / Google / Studio / Online voices
+  if (/natural|neural|wavenet|studio|enhanced|premium/.test(name)) score += 50;
+  if (/google uk english female/.test(name)) score += 45;
+  else if (/google/.test(name)) score += 32;
+  if (/libby|sonia|maisie|serena|kate|martha|samantha|ava|aria|jenny/.test(name)) score += 28;
+  if (!v.localService) score += 12; // Cloud/neural voices in Chrome are typically much warmer
+  if (/espeak|festival|mbrola|compact/.test(name)) score -= 60;
+  return score;
+}
+
+function refreshVoiceCache(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  const raw = window.speechSynthesis.getVoices() || [];
+  if (raw.length > 0) {
+    cachedVoices = raw;
+  }
+  return cachedVoices;
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  refreshVoiceCache();
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+    refreshVoiceCache();
+  });
+}
+
+export function setPreferredVoiceName(name?: string): void {
+  preferredVoiceName = name || '';
+}
+
+export function listEnglishVoices(): SpeechSynthesisVoice[] {
+  const all = refreshVoiceCache();
+  return all
+    .filter((v) => /^en/i.test(v.lang))
+    .sort((a, b) => scoreVoice(b) - scoreVoice(a));
+}
+
+export function pickBestVoice(overrideName?: string): SpeechSynthesisVoice | null {
+  const english = listEnglishVoices();
+  if (english.length === 0) return null;
+  const target = (overrideName ?? preferredVoiceName).trim();
+  if (target) {
+    const exact = english.find((v) => v.name === target);
+    if (exact) return exact;
+  }
+  return english[0];
+}
+
+export function speakUkAloud(text: string, enabled = true, overrideVoiceName?: string): void {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
-  const cleanText = text.replace(/[\u{1F300}-\u{1FAFF}]/gu, '').trim();
+  const cleanText = text
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!cleanText) return;
+
   const utter = new SpeechSynthesisUtterance(cleanText);
-  const voices = window.speechSynthesis.getVoices() || [];
-  const ukVoice =
-    voices.find(
-      (v) => /^en-GB/i.test(v.lang) && /female|google|kate|serena|libby|sonia/i.test(v.name)
-    ) ||
-    voices.find((v) => /^en-GB/i.test(v.lang)) ||
-    voices.find((v) => /^en/i.test(v.lang)) ||
-    null;
-  if (ukVoice) {
-    utter.voice = ukVoice;
-    utter.lang = ukVoice.lang;
+  const chosen = pickBestVoice(overrideVoiceName);
+  if (chosen) {
+    utter.voice = chosen;
+    utter.lang = chosen.lang;
   } else {
     utter.lang = 'en-GB';
   }
   utter.rate = 0.96;
-  utter.pitch = 1.08;
+  utter.pitch = 1.0;
   window.speechSynthesis.speak(utter);
 }
 

@@ -31,6 +31,7 @@ export interface MbotCalibration {
   lightPort: number;      // default 6 (onboard)
   simAudio: boolean;
   voiceEnabled: boolean;
+  preferredVoiceName?: string;
 }
 
 export interface RgbColor {
