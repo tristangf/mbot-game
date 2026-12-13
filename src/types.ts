@@ -15,10 +15,13 @@ export interface ToyFriend {
 
 export type ConnectionMode = 'disconnected' | 'usb' | 'bluetooth';
 
+export type ChassisSkin = 'classic' | 'rainbow' | 'galaxy' | 'dino' | 'mermaid';
+
 export interface MbotCalibration {
   botName: string;
   commanderName: string;
   chassisColor: 'blue' | 'pink';
+  chassisSkin?: ChassisSkin;
   botHat: string;
   swapMotors: boolean;
   invertLeft: boolean;
@@ -40,6 +43,14 @@ export interface ArenaToyProp {
   id: ToyFriendId;
   x: number; // 0..400 arena coords
   y: number; // 0..320 arena coords
+}
+
+export interface ArenaCollectible {
+  id: string;
+  x: number;
+  y: number;
+  icon: string;
+  label: string;
 }
 
 export interface LiveBotState {
@@ -145,6 +156,9 @@ export interface MissionCheckSummary {
   totalTurnDegrees: number;
   stoppedNearToy: boolean;
   stoppedOnBlackLine: boolean;
+  collectiblesFound: number;
+  totalCollectibles: number;
+  ranOnRealBot: boolean;
 }
 
 export interface Mission {
@@ -155,6 +169,7 @@ export interface Mission {
   host: ToyFriendId;
   starsReward: number;
   isMusicQuest?: boolean;
+  isBugBuster?: boolean;
   sheetMusicGuide?: Array<{ note: string; label: string; color: string }>;
   story: string;
   goalText: string;
@@ -164,6 +179,7 @@ export interface Mission {
     roomDark?: boolean;
     showBlackTrack?: 'none' | 'lineEdge' | 'ovalTrack';
     toyProps: ArenaToyProp[];
+    collectibles?: ArenaCollectible[];
     startX?: number;
     startY?: number;
     startAngleDeg?: number;
@@ -209,12 +225,16 @@ export interface FloorGameCard {
   itemsNeeded: string[];
   steps: string[];
   codingIdea: string;
+  starterBlocks?: BlockItem[];
 }
 
 export interface UserProgress {
   stars: number;
   completedMissionIds: string[];
+  missionStars?: Record<string, number>;
   completedFloorGameIds?: string[];
+  bowlingBest?: number;
+  simonBest?: number;
   dailyCompletedDate?: string;
   dailyStreak?: number;
   savedInventions: SavedInvention[];

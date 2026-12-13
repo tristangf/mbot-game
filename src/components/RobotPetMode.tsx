@@ -12,11 +12,20 @@ interface RobotPetModeProps {
   connectionMode: ConnectionMode;
   botState: LiveBotState;
   petHappiness: number;
+  simonBest?: number;
   onBoostHappiness: (delta: number) => void;
+  onSimonWin?: (score: number) => void;
   onOpenConnectModal: () => void;
 }
 
 type PetMood = 'happy' | 'giggly' | 'sleepy' | 'curious' | 'dancing';
+
+const SIMON_PADS = [
+  { id: 0, label: 'Rose Do', hz: 523, rgb: { r: 244, g: 107, b: 135 }, bg: 'bg-[#ffe4ea]', activeBg: 'bg-[#f46b87] text-white scale-105', border: 'border-[#f46b87]' },
+  { id: 1, label: 'Gold Mi', hz: 659, rgb: { r: 250, g: 204, b: 21 }, bg: 'bg-[#fff7d6]', activeBg: 'bg-[#f59e0b] text-white scale-105', border: 'border-[#f59e0b]' },
+  { id: 2, label: 'Mint Sol', hz: 784, rgb: { r: 45, g: 212, b: 191 }, bg: 'bg-[#e6faf3]', activeBg: 'bg-[#14b8a6] text-white scale-105', border: 'border-[#14b8a6]' },
+  { id: 3, label: 'Purple Do', hz: 1046, rgb: { r: 124, g: 104, b: 216 }, bg: 'bg-[#f3f0ff]', activeBg: 'bg-[#7c68d8] text-white scale-105', border: 'border-[#7c68d8]' },
+];
 
 export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   calibration,
@@ -24,7 +33,9 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   connectionMode,
   botState,
   petHappiness,
+  simonBest = 0,
   onBoostHappiness,
+  onSimonWin,
   onOpenConnectModal,
 }) => {
   const [mood, setMood] = useState<PetMood>('happy');
@@ -33,6 +44,76 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   );
   const [autoSenseActive, setAutoSenseActive] = useState(true);
   const cooldownRef = useRef<number>(0);
+
+  // Simon Says Light & Note Memory Game
+  const [simonSeq, setSimonSeq] = useState<number[]>([]);
+  const [simonInput, setSimonInput] = useState<number[]>([]);
+  const [simonPhase, setSimonPhase] = useState<'idle' | 'showing' | 'playing' | 'gameover'>('idle');
+  const [litPad, setLitPad] = useState<number | null>(null);
+  const [simonScore, setSimonScore] = useState(0);
+
+  const flashPad = async (padId: number, durationMs = 360) => {
+    const pad = SIMON_PADS[padId];
+    setLitPad(padId);
+    playSimTone(pad.hz, durationMs, calibration.simAudio);
+    if (connectionMode !== 'disconnected') {
+      void hardware.setLeds('both', pad.rgb);
+      void hardware.playTone(pad.hz, durationMs);
+    }
+    await new Promise((r) => window.setTimeout(r, durationMs));
+    setLitPad(null);
+    await new Promise((r) => window.setTimeout(r, 150));
+  };
+
+  const playSimonSequence = async (seq: number[]) => {
+    setSimonPhase('showing');
+    setSimonInput([]);
+    await new Promise((r) => window.setTimeout(r, 350));
+    for (const padId of seq) {
+      await flashPad(padId, 380);
+    }
+    setSimonPhase('playing');
+  };
+
+  const startSimonGame = () => {
+    const first = Math.floor(Math.random() * 4);
+    const seq = [first];
+    setSimonScore(0);
+    setSimonSeq(seq);
+    setMood('curious');
+    setStatusBubble(`Watch my lights and listen closely, ${calibration.commanderName}!`);
+    void playSimonSequence(seq);
+  };
+
+  const handleSimonTap = async (padId: number) => {
+    if (simonPhase !== 'playing') return;
+    await flashPad(padId, 240);
+    const nextIdx = simonInput.length;
+    if (simonSeq[nextIdx] !== padId) {
+      setSimonPhase('gameover');
+      setMood('sleepy');
+      playSimTone(220, 320, calibration.simAudio);
+      setStatusBubble(
+        `Oops! Great try — you remembered ${simonScore} round${simonScore === 1 ? '' : 's'}! Tap Play Again!`
+      );
+      return;
+    }
+    const nextInput = [...simonInput, padId];
+    setSimonInput(nextInput);
+    if (nextInput.length === simonSeq.length) {
+      const nextScore = simonSeq.length;
+      setSimonScore(nextScore);
+      onSimonWin?.(nextScore);
+      setMood('giggly');
+      if (nextScore >= 3) {
+        confetti({ particleCount: 45, spread: 60, origin: { y: 0.7 } });
+      }
+      setStatusBubble(`Awesome memory! Round ${nextScore} cleared — here comes Round ${nextScore + 1}! ✨`);
+      const nextSeq = [...simonSeq, Math.floor(Math.random() * 4)];
+      setSimonSeq(nextSeq);
+      window.setTimeout(() => void playSimonSequence(nextSeq), 650);
+    }
+  };
 
   const performPetReaction = async (kind: PetMood, message: string) => {
     const now = Date.now();
@@ -155,6 +236,7 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   };
 
   return (
+    <div className="flex flex-col gap-5">
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
       {/* Expressive Pet Face Screen (7 cols) */}
       <div className="lg:col-span-7 bg-[#1e243b] rounded-3xl border-4 border-[#364168] p-6 text-white shadow-md flex flex-col items-center justify-between min-h-[340px]">
@@ -310,6 +392,63 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
           </div>
         </div>
       </div>
+    </div>
+
+    {/* Simon Says Light & Note Memory Mini-Game */}
+    <div className="bg-white rounded-3xl border-2 border-[#eee6dc] p-5 shadow-sm flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <span className="text-[11px] font-black uppercase tracking-wider text-[#7c68d8]">
+            Mini-Game • Lights &amp; Buzzer Memory
+          </span>
+          <h3 className="font-black text-lg text-[#25304a]">
+            🎵 Simon Says with {calibration.botName}!
+          </h3>
+          <p className="text-xs font-bold text-[#6d7891]">
+            {simonPhase === 'showing'
+              ? '👀 Watch & listen to the pattern...'
+              : simonPhase === 'playing'
+                ? `✨ Your turn! Tap ${simonSeq.length - simonInput.length} more colour${simonSeq.length - simonInput.length === 1 ? '' : 's'}!`
+                : simonPhase === 'gameover'
+                  ? `Nice memory! Score: ${simonScore} (Best: ${Math.max(simonBest, simonScore)})`
+                  : 'Watch the flashing colours & notes, then tap them back in the same order!'}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1.5 rounded-full bg-[#fff4db] border border-[#f8cc71] text-xs font-black text-[#92400e]">
+            🏆 Best: {Math.max(simonBest, simonScore)}
+          </span>
+          <button
+            type="button"
+            onClick={startSimonGame}
+            disabled={simonPhase === 'showing'}
+            className="px-4 py-2 rounded-2xl bg-[#7c68d8] hover:bg-[#6954c9] disabled:opacity-45 text-white text-xs font-black transition"
+          >
+            {simonPhase === 'idle' ? '▶ Play Simon Says!' : '↻ Play Again'}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {SIMON_PADS.map((pad) => {
+          const isLit = litPad === pad.id;
+          return (
+            <button
+              key={pad.id}
+              type="button"
+              disabled={simonPhase !== 'playing'}
+              onClick={() => void handleSimonTap(pad.id)}
+              className={`py-5 px-3 rounded-2xl border-2 font-black text-sm transition-all ${pad.border} ${
+                isLit ? pad.activeBg + ' shadow-lg' : pad.bg + ' text-[#25304a]'
+              } ${simonPhase !== 'playing' && !isLit ? 'opacity-75 cursor-default' : 'cursor-pointer hover:scale-[1.02]'}`}
+            >
+              {pad.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
     </div>
   );
 };

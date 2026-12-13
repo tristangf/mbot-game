@@ -10,15 +10,19 @@ import {
   HelpCircle,
   Play,
   Plus,
+  Redo2,
   RotateCcw,
   Sparkles,
   Square,
   Trash2,
+  Undo2,
   Volume2,
 } from 'lucide-react';
-import { cloneBlocks, makeBlockId, MISSIONS, TOY_FRIENDS } from '../data/curriculum';
+import { cloneBlocks, getMissionCollectibles, makeBlockId, MISSIONS, TOY_FRIENDS } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import {
+  computeGhostPath,
+  computeMissionStars,
   computeVirtualSensors,
   executeBlockProgram,
   LED_PALETTE,
@@ -57,7 +61,7 @@ interface MissionStudioProps {
   connectionMode: ConnectionMode;
   botState: LiveBotState;
   setBotState: React.Dispatch<React.SetStateAction<LiveBotState>>;
-  onMissionCompleted: (mission: Mission) => void;
+  onMissionCompleted: (mission: Mission, earnedStars?: number) => void;
   onSelectMission: (mission: Mission | null) => void;
   onSaveInvention: (title: string, blocks: BlockItem[]) => void;
   savedInventions: SavedInvention[];
@@ -126,13 +130,52 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [slowMo, setSlowMo] = useState(false);
+  const [undoStack, setUndoStack] = useState<BlockItem[][]>([]);
+  const [redoStack, setRedoStack] = useState<BlockItem[][]>([]);
+  const [collectedIds, setCollectedIds] = useState<string[]>([]);
   const [showHint, setShowHint] = useState(false);
   const [feedbackBanner, setFeedbackBanner] = useState<{
     passed: boolean;
     message: string;
+    starsEarned?: number;
+    starReasons?: string[];
   } | null>(null);
   const [saveName, setSaveName] = useState('');
   const [showSaveBox, setShowSaveBox] = useState(false);
+
+  const collectibles = getMissionCollectibles(mission);
+  const ghostPath = computeGhostPath(
+    blocks,
+    mission?.arenaSetup.startX ?? 120,
+    mission?.arenaSetup.startY ?? 160,
+    mission?.arenaSetup.startAngleDeg ?? 0
+  );
+
+  const commitBlocks = (updater: (prev: BlockItem[]) => BlockItem[]) => {
+    setBlocks((prev) => {
+      const next = updater(prev);
+      setUndoStack((u) => [...u.slice(-24), cloneBlocks(prev)]);
+      setRedoStack([]);
+      return next;
+    });
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((u) => u.slice(0, -1));
+    setRedoStack((r) => [...r, cloneBlocks(blocks)]);
+    setBlocks(prev);
+  };
+
+  const handleRedo = () => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((r) => r.slice(0, -1));
+    setUndoStack((u) => [...u, cloneBlocks(blocks)]);
+    setBlocks(next);
+  };
 
   const abortRef = useRef<AbortController | null>(null);
   const botStateRef = useRef(botState);
@@ -208,7 +251,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
   const insertBlock = (newBlock: BlockItem) => {
     if (!targetContainerId) {
-      setBlocks((prev) => [...prev, newBlock]);
+      commitBlocks((prev) => [...prev, newBlock]);
       return;
     }
     // Insert inside target Repeat / If block
@@ -225,7 +268,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         }
         return item;
       });
-    setBlocks((prev) => addRecursive(prev));
+    commitBlocks((prev) => addRecursive(prev));
   };
 
   const updateBlockById = (id: string, patch: Partial<BlockItem>) => {
@@ -235,7 +278,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         if (item.children) return { ...item, children: patchRec(item.children) };
         return item;
       });
-    setBlocks((prev) => patchRec(prev));
+    commitBlocks((prev) => patchRec(prev));
   };
 
   const deleteBlockById = (id: string) => {
@@ -244,7 +287,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
       list
         .filter((item) => item.id !== id)
         .map((item) => (item.children ? { ...item, children: delRec(item.children) } : item));
-    setBlocks((prev) => delRec(prev));
+    commitBlocks((prev) => delRec(prev));
   };
 
   const moveBlockInList = (id: string, dir: -1 | 1) => {
@@ -260,7 +303,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
       }
       return list.map((b) => (b.children ? { ...b, children: moveRec(b.children) } : b));
     };
-    setBlocks((prev) => moveRec(prev));
+    commitBlocks((prev) => moveRec(prev));
   };
 
   const handleStop = async () => {
@@ -279,6 +322,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
     await handleStop();
     setFeedbackBanner(null);
+    setCollectedIds([]);
 
     // Reset simulator starting spot before running so repeat tests are consistent
     const startX = mission?.arenaSetup.startX ?? 120;
@@ -302,6 +346,10 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         runOnHardware: wantRealHardware,
         hardware,
         simAudio: calibration.simAudio,
+        slowMo,
+        collectibles,
+        onCollect: (cid) =>
+          setCollectedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid])),
         getState: () => botStateRef.current,
         updateState: setBotState,
         getArenaEnv: () => envRef.current,
@@ -311,9 +359,15 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
       if (!controller.signal.aborted && mission) {
         const result = mission.evaluate(summary);
-        setFeedbackBanner({ passed: result.passed, message: result.feedback });
+        const mastery = result.passed ? computeMissionStars(mission, summary) : null;
+        setFeedbackBanner({
+          passed: result.passed,
+          message: result.feedback,
+          starsEarned: mastery?.stars,
+          starReasons: mastery?.reasons,
+        });
         if (result.passed) {
-          onMissionCompleted(mission);
+          onMissionCompleted(mission, mastery?.stars ?? 1);
           confetti({
             particleCount: 80,
             spread: 70,
@@ -950,10 +1004,22 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             <div>
               <h3 className="font-black text-base text-[#25304a]">
                 {feedbackBanner.passed
-                  ? `You did it, ${calibration.commanderName}! ⭐`
+                  ? `You did it, ${calibration.commanderName}! ${'⭐'.repeat(feedbackBanner.starsEarned || 1)}`
                   : 'Good test! Try one little tweak:'}
               </h3>
               <p className="text-sm font-bold text-[#3b4764]">{feedbackBanner.message}</p>
+              {feedbackBanner.passed && feedbackBanner.starReasons && (
+                <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                  {feedbackBanner.starReasons.map((r, i) => (
+                    <span
+                      key={i}
+                      className="text-[11px] font-black px-2 py-0.5 rounded-full bg-white/80 text-[#065f46] border border-[#a7f3d0]"
+                    >
+                      {r}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1389,7 +1455,27 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={undoStack.length === 0 || isRunning}
+                className="px-2.5 py-1 rounded-xl bg-[#f8f5f0] text-[#25304a] disabled:opacity-40 text-xs font-extrabold flex items-center gap-1 hover:bg-[#efe8df]"
+                title="Undo last block change"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                Undo
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={redoStack.length === 0 || isRunning}
+                className="px-2.5 py-1 rounded-xl bg-[#f8f5f0] text-[#25304a] disabled:opacity-40 text-xs font-extrabold flex items-center gap-1 hover:bg-[#efe8df]"
+                title="Redo block change"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+                Redo
+              </button>
               <button
                 type="button"
                 onClick={() => setShowSaveBox((s) => !s)}
@@ -1402,7 +1488,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                 type="button"
                 onClick={() => {
                   setTargetContainerId(null);
-                  setBlocks(mission ? cloneBlocks(mission.starterBlocks) : []);
+                  commitBlocks(() => (mission ? cloneBlocks(mission.starterBlocks) : []));
                 }}
                 className="px-2.5 py-1 rounded-xl bg-[#f8f5f0] text-[#6d7891] text-xs font-bold flex items-center gap-1 hover:text-[#d94867]"
               >
@@ -1454,6 +1540,20 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
               <>
                 <button
                   type="button"
+                  onClick={() => setSlowMo((s) => !s)}
+                  className={`py-3 px-3.5 rounded-2xl border-2 font-black text-xs flex items-center gap-1.5 transition ${
+                    slowMo
+                      ? 'bg-[#e6faf3] border-[#2dd4bf] text-[#115e59]'
+                      : 'bg-[#fbf8f4] border-[#e5dcd2] text-[#6d7891] hover:border-[#7c68d8]'
+                  }`}
+                  title="Run at gentle turtle speed so you can trace every block!"
+                >
+                  <span>🐢</span>
+                  <span>{slowMo ? 'Slow-Mo ON' : 'Slow-Mo'}</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleRun(false)}
                   disabled={blocks.length === 0}
                   className="flex-1 min-w-[165px] py-3 px-4 rounded-2xl bg-[#7c68d8] hover:bg-[#6954c9] disabled:opacity-40 text-white font-black text-sm shadow-sm flex items-center justify-center gap-2 transition"
@@ -1502,8 +1602,14 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             onChangeTrackMode={setTrackMode}
             roomDark={roomDark}
             onToggleRoomDark={() => setRoomDark((d) => !d)}
-            onResetArena={() => resetArenaPose()}
+            onResetArena={() => {
+              setCollectedIds([]);
+              resetArenaPose();
+            }}
             isConnectedHardware={connectionMode !== 'disconnected'}
+            collectibles={collectibles}
+            collectedIds={collectedIds}
+            ghostPath={ghostPath}
           />
         </div>
       </div>

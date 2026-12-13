@@ -23,6 +23,7 @@ import { MissionStudio } from './components/MissionStudio';
 import { RobotPetMode } from './components/RobotPetMode';
 import { StickerBook } from './components/StickerBook';
 import {
+  BUG_BUSTER_MISSIONS,
   cloneBlocks,
   FRIEND_LIST,
   MISSIONS,
@@ -181,21 +182,31 @@ export function App() {
     return MISSIONS[Math.abs(hash) % MISSIONS.length];
   })();
 
-  const handleMissionCompleted = (mission: Mission) => {
+  const handleMissionCompleted = (mission: Mission, earnedStars = 1) => {
     setProgress((prev) => {
       const firstTime = !prev.completedMissionIds.includes(mission.id);
       const isDailyBonus = mission.id === dailyMission.id && prev.dailyCompletedDate !== todayKey;
-      if (!firstTime && !isDailyBonus) {
+      const prevBestStars = prev.missionStars?.[mission.id] || 0;
+      const starUpgradeBonus = !firstTime && earnedStars > prevBestStars ? (earnedStars - prevBestStars) * 5 : 0;
+
+      if (!firstTime && !isDailyBonus && starUpgradeBonus === 0) {
         return prev;
       }
       const nextCompleted = firstTime
         ? [...prev.completedMissionIds, mission.id]
         : prev.completedMissionIds;
-      const bonusStars = (firstTime ? mission.starsReward : 0) + (isDailyBonus ? 10 : 0);
+      const bonusStars =
+        (firstTime ? mission.starsReward : 0) +
+        (isDailyBonus ? 10 : 0) +
+        starUpgradeBonus;
       return {
         ...prev,
         stars: prev.stars + bonusStars,
         completedMissionIds: nextCompleted,
+        missionStars: {
+          ...(prev.missionStars || {}),
+          [mission.id]: Math.max(prevBestStars, earnedStars),
+        },
         dailyCompletedDate: isDailyBonus ? todayKey : prev.dailyCompletedDate,
         dailyStreak: isDailyBonus ? (prev.dailyStreak || 0) + 1 : prev.dailyStreak,
       };
@@ -538,6 +549,54 @@ export function App() {
               </section>
             )}
 
+            {/* Bug Buster "Fix the Silly Robot!" Puzzles */}
+            <section className="bg-gradient-to-r from-[#fff4e6] via-white to-[#ffeef4] rounded-3xl border-2 border-[#f8cc71] p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+                <div>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-[#c2410c]">
+                    🐛 Fix the Silly Broken Robot!
+                  </span>
+                  <h2 className="text-lg font-black text-[#25304a]">
+                    Bug Buster Detective Challenges
+                  </h2>
+                  <p className="text-xs font-bold text-[#6d7891]">
+                    Watch the goofy broken code run first, spot the bug, and fix it for +20⭐!
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {BUG_BUSTER_MISSIONS.map((bm) => {
+                  const done = progress.completedMissionIds.includes(bm.id);
+                  const bestStars = progress.missionStars?.[bm.id] || (done ? 1 : 0);
+                  const f = TOY_FRIENDS[bm.host];
+                  return (
+                    <button
+                      key={bm.id}
+                      type="button"
+                      onClick={() => openMission(bm)}
+                      className={`rounded-2xl border-2 p-3.5 text-left flex flex-col justify-between gap-2 transition hover:-translate-y-0.5 ${
+                        done
+                          ? 'bg-[#e6faf3] border-[#6ee7b7]'
+                          : 'bg-white border-[#f3d8a0] hover:border-[#f46b87]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-[#c2410c]">
+                          {f.emoji} {f.name}
+                        </span>
+                        <span className="text-xs font-black text-[#92400e]">
+                          {bestStars > 0 ? '⭐'.repeat(bestStars) : `+${bm.starsReward}⭐`}
+                        </span>
+                      </div>
+                      <div className="font-black text-sm text-[#25304a] leading-snug">
+                        {bm.title.replace(/^Bug Buster:\s*/, '')}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
             {/* 5 Progressive Learning Worlds */}
             <div className="flex flex-col gap-4">
               {WORLDS.map((world) => {
@@ -613,7 +672,8 @@ export function App() {
                                 </span>
                                 {completed ? (
                                   <span className="px-2 py-0.5 rounded-full bg-[#d1fae5] text-[#065f46] text-[11px] font-extrabold flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3" /> Done
+                                    <CheckCircle2 className="w-3 h-3" />{' '}
+                                    {'⭐'.repeat(progress.missionStars?.[m.id] || 1)}
                                   </span>
                                 ) : (
                                   <span className="px-2 py-0.5 rounded-full bg-[#fff4db] text-[#92400e] text-[11px] font-extrabold">
@@ -687,8 +747,17 @@ export function App() {
           <FloorGames
             completedFloorIds={progress.completedFloorGameIds || []}
             calibration={calibration}
+            hardware={hardware}
+            connectionMode={connectionMode}
+            bowlingBest={progress.bowlingBest || 0}
+            onUpdateBowlingBest={(pins) =>
+              setProgress((prev) => ({
+                ...prev,
+                bowlingBest: Math.max(prev.bowlingBest || 0, pins),
+              }))
+            }
             onCompleteFloorGame={handleCompleteFloorGame}
-            onOpenFreeLab={() => openMission(null)}
+            onOpenFreeLab={(starterBlocks) => openMission(null, starterBlocks)}
           />
         )}
 
@@ -700,10 +769,18 @@ export function App() {
             connectionMode={connectionMode}
             botState={botState}
             petHappiness={progress.petHappiness}
+            simonBest={progress.simonBest || 0}
             onBoostHappiness={(delta) =>
               setProgress((prev) => ({
                 ...prev,
                 petHappiness: Math.min(100, prev.petHappiness + delta),
+              }))
+            }
+            onSimonWin={(score) =>
+              setProgress((prev) => ({
+                ...prev,
+                simonBest: Math.max(prev.simonBest || 0, score),
+                stars: score >= 3 && score > (prev.simonBest || 0) ? prev.stars + 5 : prev.stars,
               }))
             }
             onOpenConnectModal={() => setConnectModalOpen(true)}

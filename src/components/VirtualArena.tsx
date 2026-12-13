@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { RotateCcw, Sun, Moon } from 'lucide-react';
 import { TOY_FRIENDS } from '../data/curriculum';
-import type { ArenaToyProp, LiveBotState, MbotCalibration, ToyFriendId } from '../types';
+import type { ArenaCollectible, ArenaToyProp, LiveBotState, MbotCalibration, ToyFriendId } from '../types';
 
 interface VirtualArenaProps {
   botState: LiveBotState;
@@ -14,6 +14,9 @@ interface VirtualArenaProps {
   onToggleRoomDark: () => void;
   onResetArena: () => void;
   isConnectedHardware: boolean;
+  collectibles?: ArenaCollectible[];
+  collectedIds?: string[];
+  ghostPath?: Array<{ x: number; y: number }>;
 }
 
 export const VirtualArena: React.FC<VirtualArenaProps> = ({
@@ -27,6 +30,9 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
   onToggleRoomDark,
   onResetArena,
   isConnectedHardware,
+  collectibles = [],
+  collectedIds = [],
+  ghostPath = [],
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
@@ -59,8 +65,31 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
     }
   };
 
-  const chassisFill = calibration.chassisColor === 'pink' ? '#f46b87' : '#3898ec';
-  const chassisStroke = calibration.chassisColor === 'pink' ? '#be2e50' : '#1d68b8';
+  const skin = calibration.chassisSkin || 'classic';
+  const chassisFill =
+    skin === 'rainbow'
+      ? 'url(#skinRainbow)'
+      : skin === 'galaxy'
+        ? '#312e81'
+        : skin === 'dino'
+          ? '#16a34a'
+          : skin === 'mermaid'
+            ? '#06b6d4'
+            : calibration.chassisColor === 'pink'
+              ? '#f46b87'
+              : '#3898ec';
+  const chassisStroke =
+    skin === 'rainbow'
+      ? '#7c3aed'
+      : skin === 'galaxy'
+        ? '#818cf8'
+        : skin === 'dino'
+          ? '#15803d'
+          : skin === 'mermaid'
+            ? '#0e7490'
+            : calibration.chassisColor === 'pink'
+              ? '#be2e50'
+              : '#1d68b8';
 
   const leftLedCss = `rgb(${botState.leftLed.r}, ${botState.leftLed.g}, ${botState.leftLed.b})`;
   const rightLedCss = `rgb(${botState.rightLed.r}, ${botState.rightLed.g}, ${botState.rightLed.b})`;
@@ -86,6 +115,11 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
+          {collectibles.length > 0 && (
+            <span className="px-2.5 py-1 rounded-full text-xs font-black bg-[#fff4db] text-[#92400e] border border-[#f8cc71]">
+              ⭐ {collectedIds.length}/{collectibles.length} Rug Stars
+            </span>
+          )}
           <button
             type="button"
             onClick={onToggleRoomDark}
@@ -135,6 +169,14 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
           onPointerUp={() => setDraggingIdx(null)}
           onPointerLeave={() => setDraggingIdx(null)}
         >
+          <defs>
+            <linearGradient id="skinRainbow" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#f46b87" />
+              <stop offset="35%" stopColor="#facc15" />
+              <stop offset="70%" stopColor="#2dd4bf" />
+              <stop offset="100%" stopColor="#7c68d8" />
+            </linearGradient>
+          </defs>
           {/* Background Carpet */}
           <rect
             x="0"
@@ -214,6 +256,52 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
               strokeWidth="18"
             />
           )}
+
+          {/* Faint Ghost Path Preview from current blocks */}
+          {ghostPath.length > 1 && (
+            <g opacity="0.65">
+              <polyline
+                points={ghostPath.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
+                fill="none"
+                stroke={roomDark ? '#93c5fd' : '#7c68d8'}
+                strokeWidth="2.5"
+                strokeDasharray="6 5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <circle
+                cx={ghostPath[ghostPath.length - 1].x}
+                cy={ghostPath[ghostPath.length - 1].y}
+                r="5.5"
+                fill="none"
+                stroke={roomDark ? '#ffd36e' : '#f46b87'}
+                strokeWidth="2.5"
+              />
+            </g>
+          )}
+
+          {/* Collectible Rug Stars / Cupcakes / Delivery Targets */}
+          {collectibles.map((item) => {
+            const picked = collectedIds.includes(item.id);
+            return (
+              <g
+                key={item.id}
+                transform={`translate(${item.x}, ${item.y})`}
+                opacity={picked ? 0.35 : 1}
+              >
+                <circle
+                  r={picked ? 12 : 16}
+                  fill={picked ? '#d1fae5' : '#fff7d6'}
+                  stroke={picked ? '#10b981' : '#f59e0b'}
+                  strokeWidth="2"
+                  strokeDasharray={picked ? 'none' : '3 2'}
+                />
+                <text x="0" y="5" textAnchor="middle" fontSize={picked ? '12' : '16'}>
+                  {picked ? '✓' : item.icon}
+                </text>
+              </g>
+            );
+          })}
 
           {/* Glowing Driving Trail */}
           {botState.trail.map((pt, idx) => {

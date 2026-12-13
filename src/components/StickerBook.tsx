@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Lock, Volume2 } from 'lucide-react';
-import { BOT_HATS, STICKER_BADGES, TOY_FRIENDS } from '../data/curriculum';
+import { BOT_HATS, CHASSIS_SKINS, STICKER_BADGES, TOY_FRIENDS } from '../data/curriculum';
 import { speakUkAloud } from '../lib/soundAndSpeech';
 import type { MbotCalibration, UserProgress } from '../types';
 
@@ -26,9 +26,10 @@ export const StickerBook: React.FC<StickerBookProps> = ({
         <div className="md:col-span-5 flex items-center gap-4">
           <div
             className={`w-24 h-24 rounded-3xl border-4 flex flex-col items-center justify-center relative shrink-0 ${
-              calibration.chassisColor === 'pink'
+              (CHASSIS_SKINS.find((s) => s.id === (calibration.chassisSkin || 'classic'))?.previewClass) ||
+              (calibration.chassisColor === 'pink'
                 ? 'bg-[#ffe4ea] border-[#f46b87]'
-                : 'bg-[#e5f3ff] border-[#3898ec]'
+                : 'bg-[#e5f3ff] border-[#3898ec]')
             }`}
           >
             {calibration.botHat && (
@@ -65,9 +66,9 @@ export const StickerBook: React.FC<StickerBookProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onUpdateCalibration({ chassisColor: 'blue' })}
+                onClick={() => onUpdateCalibration({ chassisColor: 'blue', chassisSkin: 'classic' })}
                 className={`px-3 py-1 rounded-full text-xs font-extrabold border-2 ${
-                  calibration.chassisColor === 'blue'
+                  calibration.chassisColor === 'blue' && (calibration.chassisSkin || 'classic') === 'classic'
                     ? 'bg-[#3898ec] text-white border-[#1d68b8]'
                     : 'bg-white text-[#25304a] border-[#dfd5c9]'
                 }`}
@@ -76,9 +77,9 @@ export const StickerBook: React.FC<StickerBookProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onUpdateCalibration({ chassisColor: 'pink' })}
+                onClick={() => onUpdateCalibration({ chassisColor: 'pink', chassisSkin: 'classic' })}
                 className={`px-3 py-1 rounded-full text-xs font-extrabold border-2 ${
-                  calibration.chassisColor === 'pink'
+                  calibration.chassisColor === 'pink' && (calibration.chassisSkin || 'classic') === 'classic'
                     ? 'bg-[#f46b87] text-white border-[#be2e50]'
                     : 'bg-white text-[#25304a] border-[#dfd5c9]'
                 }`}
@@ -86,6 +87,34 @@ export const StickerBook: React.FC<StickerBookProps> = ({
                 🩷 Rose Pink
               </button>
             </div>
+          </div>
+
+          {/* Unlockable Robot Chassis Skins */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-black uppercase text-[#6d7891] mr-1">Skins:</span>
+            {CHASSIS_SKINS.map((sk) => {
+              const unlocked = progress.stars >= sk.starsNeeded;
+              const active = (calibration.chassisSkin || 'classic') === sk.id;
+              return (
+                <button
+                  key={sk.id}
+                  type="button"
+                  disabled={!unlocked}
+                  onClick={() => onUpdateCalibration({ chassisSkin: sk.id })}
+                  className={`px-2.5 py-1 rounded-full text-xs font-extrabold border-2 flex items-center gap-1 transition ${
+                    active
+                      ? 'bg-[#f3f0ff] border-[#7c68d8] text-[#5643c7]'
+                      : unlocked
+                        ? 'bg-white border-[#e5dcd2] text-[#25304a] hover:border-[#7c68d8]'
+                        : 'bg-[#f8f5f0] border-[#ebe2d8] text-[#9ca3af] opacity-70 cursor-not-allowed'
+                  }`}
+                >
+                  <span>{sk.icon}</span>
+                  <span>{sk.label}</span>
+                  {!unlocked && <span className="text-[10px]">({sk.starsNeeded}⭐)</span>}
+                </button>
+              );
+            })}
           </div>
 
           {/* Unlockable Hats */}

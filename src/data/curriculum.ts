@@ -1879,6 +1879,178 @@ export const BOT_HATS = [
   { id: '🚀', label: 'Space Helmet', starsNeeded: 120 },
   { id: '🦄', label: 'Unicorn Horn', starsNeeded: 175 },
   { id: '🎸', label: 'Rockstar Star', starsNeeded: 240 },
+  { id: '🧚', label: 'Fairy Wings', starsNeeded: 300 },
+  { id: '🐱', label: 'Kitty Ears', starsNeeded: 350 },
+  { id: '🦕', label: 'Dino Crest', starsNeeded: 400 },
+  { id: '🧜', label: 'Mermaid Shell', starsNeeded: 450 },
+  { id: '🦸', label: 'Superhero Mask', starsNeeded: 500 },
+  { id: '🐉', label: 'Dragon Crown', starsNeeded: 550 },
+  { id: '🌟', label: 'Grand Master', starsNeeded: 600 },
+];
+
+export const CHASSIS_SKINS: Array<{
+  id: 'classic' | 'rainbow' | 'galaxy' | 'dino' | 'mermaid';
+  label: string;
+  icon: string;
+  starsNeeded: number;
+  previewClass: string;
+}> = [
+  { id: 'classic', label: 'Classic', icon: '🤖', starsNeeded: 0, previewClass: 'bg-[#e5f3ff] border-[#3898ec]' },
+  { id: 'rainbow', label: 'Rainbow Spark', icon: '🌈', starsNeeded: 90, previewClass: 'bg-gradient-to-br from-[#ffe0e8] via-[#fff4c2] to-[#dcd4ff] border-[#7c68d8]' },
+  { id: 'mermaid', label: 'Mermaid Aqua', icon: '🧜‍♀️', starsNeeded: 190, previewClass: 'bg-[#cffafe] border-[#06b6d4]' },
+  { id: 'dino', label: 'Dino Emerald', icon: '🦕', starsNeeded: 290, previewClass: 'bg-[#dcfce7] border-[#16a34a]' },
+  { id: 'galaxy', label: 'Starlight Galaxy', icon: '🌌', starsNeeded: 420, previewClass: 'bg-[#312e81] border-[#818cf8] text-white' },
+];
+
+export function getMissionCollectibles(mission: Mission | null) {
+  if (!mission) {
+    return [
+      { id: 'free-1', x: 205, y: 160, icon: '⭐', label: 'Star 1' },
+      { id: 'free-2', x: 280, y: 160, icon: '🧁', label: 'Cupcake' },
+      { id: 'free-3', x: 280, y: 235, icon: '🌟', label: 'Bonus Star' },
+    ];
+  }
+  if (mission.arenaSetup.collectibles?.length) return mission.arenaSetup.collectibles;
+  // Auto-place fun rug targets for driving, geometry, sensor & rescue worlds!
+  if (mission.worldId === 3) {
+    return [
+      { id: `${mission.id}-c1`, x: 200, y: 120, icon: '⭐', label: 'Corner Star' },
+      { id: `${mission.id}-c2`, x: 265, y: 175, icon: '📦', label: 'Parcel' },
+      { id: `${mission.id}-c3`, x: 185, y: 225, icon: '🌟', label: 'Finish Star' },
+    ];
+  }
+  if (mission.worldId === 4 || mission.worldId === 5) {
+    return [
+      { id: `${mission.id}-c1`, x: 190, y: 160, icon: '⭐', label: 'Path Star' },
+      { id: `${mission.id}-c2`, x: 255, y: 160, icon: '🧁', label: 'Treat' },
+    ];
+  }
+  if (mission.worldId === 6) {
+    return [
+      { id: `${mission.id}-c1`, x: 210, y: 145, icon: '🎵', label: 'Music Star' },
+      { id: `${mission.id}-c2`, x: 265, y: 200, icon: '🌟', label: 'Concert Star' },
+    ];
+  }
+  return [];
+}
+
+export const BUG_BUSTER_MISSIONS: Mission[] = [
+  {
+    id: 'bug-dizzy-square',
+    worldId: 3,
+    order: 91,
+    title: "Bug Buster: Enid's Dizzy Square!",
+    host: 'enid',
+    starsReward: 20,
+    isBugBuster: true,
+    story:
+      'Uh oh! Enid tried to code mBot to drive a neat 4-sided square, but she accidentally put TWO turns in a row and only repeated 2 times! Spot the bug and fix her loop!',
+    goalText: 'Fix the Repeat loop so it repeats 4 times with 1 Drive Forward + 1 Turn Right inside!',
+    floorTip: 'Test the fixed square on your living-room carpet—does mBot return right back where it started?',
+    hint: 'Change Repeat 2 → Repeat 4, and delete the extra Turn block so there is 1 Move + 1 Turn inside!',
+    arenaSetup: {
+      startX: 140,
+      startY: 110,
+      startAngleDeg: 0,
+      toyProps: [{ id: 'enid', x: 310, y: 240 }],
+      collectibles: [
+        { id: 'bug-sq-1', x: 200, y: 110, icon: '⭐', label: 'Side 1' },
+        { id: 'bug-sq-2', x: 200, y: 170, icon: '⭐', label: 'Side 2' },
+      ],
+    },
+    starterBlocks: [
+      {
+        id: 'bug-sq-rep',
+        kind: 'repeat',
+        repeatCount: 2,
+        children: [
+          { id: 'bug-sq-m1', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1 },
+          { id: 'bug-sq-t1', kind: 'turn', turnDir: 'right', speed: 'normal', seconds: 1 },
+          { id: 'bug-sq-t2', kind: 'turn', turnDir: 'right', speed: 'normal', seconds: 1 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const passed = s.maxRepeatCount >= 4 && s.distanceTravelledCm >= 70 && s.totalTurnDegrees >= 280 && s.totalTurnDegrees <= 460;
+      return {
+        passed,
+        feedback: passed
+          ? 'Bug squashed! Enid’s mBot drove a crisp, neat square without getting dizzy!'
+          : 'Almost! Change Repeat to 4 and remove the extra Turn block inside the loop!',
+      };
+    },
+  },
+  {
+    id: 'bug-backwards-siren',
+    worldId: 1,
+    order: 92,
+    title: "Bug Buster: Chicky's Silent Siren!",
+    host: 'chicky',
+    starsReward: 20,
+    isBugBuster: true,
+    story:
+      'Silly Chicky! She wanted a flashing Red & Blue rescue siren with a real siren sound, but she turned the LEDs OFF right away and forgot the Siren SFX!',
+    goalText: 'Fix the program so it flashes at least 2 LED colours AND plays the Rescue Siren sound!',
+    floorTip: 'Turn off the room lights and watch your real mBot flash like a rescue car!',
+    hint: 'Add a second LED colour (like Sky Cyan or Fire Red) and add the Sound Effects → Rescue Siren block!',
+    arenaSetup: {
+      startX: 160,
+      startY: 160,
+      startAngleDeg: 0,
+      roomDark: true,
+      toyProps: [{ id: 'chicky', x: 285, y: 160 }],
+    },
+    starterBlocks: [
+      { id: 'bug-sir-1', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+      { id: 'bug-sir-2', kind: 'ledOff' },
+      { id: 'bug-sir-3', kind: 'wait', seconds: 0.5 },
+    ],
+    evaluate: (s) => {
+      const passed = s.ledColorsUsed.size >= 2 && (s.sfxPlayed.has('siren') || s.notesPlayed >= 2);
+      return {
+        passed,
+        feedback: passed
+          ? 'Wee-ooo! Bug fixed — Chicky’s rescue siren is flashing and sounding loud and clear!'
+          : 'Check the bug! Make sure mBot flashes 2 different LED colours and plays the Rescue Siren SFX!',
+      };
+    },
+  },
+  {
+    id: 'bug-runaway-picnic',
+    worldId: 4,
+    order: 93,
+    title: "Bug Buster: Lamby's Runaway Picnic!",
+    host: 'lamby',
+    starsReward: 20,
+    isBugBuster: true,
+    story:
+      'Oh no! Lamby’s mBot drove BACKWARDS away from the picnic instead of using its ultrasonic eyes to stop gently in front of Lamby!',
+    goalText: 'Replace the backwards Move with "Drive Until Friend Near" so mBot stops safely by Lamby + plays a happy chime!',
+    floorTip: 'Put Lamby on the carpet 40 cm ahead of your real mBot and watch the ultrasonic brakes save the picnic!',
+    hint: 'Delete the Backward block, add Sensors → Drive Until Friend Near, and add a Happy Chirp or Note!',
+    arenaSetup: {
+      startX: 90,
+      startY: 160,
+      startAngleDeg: 0,
+      toyProps: [{ id: 'lamby', x: 280, y: 160 }],
+      collectibles: [
+        { id: 'bug-pic-1', x: 185, y: 160, icon: '🧁', label: 'Picnic Cake' },
+      ],
+    },
+    starterBlocks: [
+      { id: 'bug-pic-1', kind: 'move', moveDir: 'backward', speed: 'normal', seconds: 1 },
+      { id: 'bug-pic-2', kind: 'led', ledSide: 'both', colorHex: '#22c55e', colorName: 'Emerald' },
+    ],
+    evaluate: (s) => {
+      const passed = s.usedSensorCondition.has('obstacleNear') && (s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1);
+      return {
+        passed,
+        feedback: passed
+          ? 'Picnic saved! Bug busted — mBot braked gently right in front of Lamby!'
+          : 'Swap the Backward block for "Drive Until Friend Near" and add a happy sound or note!',
+      };
+    },
+  },
 ];
 
 export const FLOOR_GAMES: FloorGameCard[] = [
@@ -1895,6 +2067,25 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       'Watch mBot automatically switch on bright headlights and sing a tune inside the dark tunnel!',
     ],
     codingIdea: 'Repeat 6 → [ Drive Forward 0.5s + If Room is Dark → Snow White Lights + Note ]',
+    starterBlocks: [
+      {
+        id: 'fg-tun-rep',
+        kind: 'repeat',
+        repeatCount: 6,
+        children: [
+          { id: 'fg-tun-m', kind: 'move', moveDir: 'forward', speed: 'gentle', seconds: 0.5 },
+          {
+            id: 'fg-tun-if',
+            kind: 'ifSensor',
+            condition: 'darkRoom',
+            children: [
+              { id: 'fg-tun-led', kind: 'led', ledSide: 'both', colorHex: '#f8fafc', colorName: 'Snow White' },
+              { id: 'fg-tun-n', kind: 'note', noteName: 'G4', beats: 0.5 },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'fg-bowling',
@@ -1909,6 +2100,16 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       'Count how many cups mBot bowls down in one strike!',
     ],
     codingIdea: 'Traffic-Light Notes → Drive Forward (Turbo, 2s) → Victory Fanfare!',
+    starterBlocks: [
+      { id: 'fg-b-1', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+      { id: 'fg-b-2', kind: 'note', noteName: 'C4', beats: 0.5 },
+      { id: 'fg-b-3', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+      { id: 'fg-b-4', kind: 'note', noteName: 'E4', beats: 0.5 },
+      { id: 'fg-b-5', kind: 'led', ledSide: 'both', colorHex: '#22c55e', colorName: 'Emerald' },
+      { id: 'fg-b-6', kind: 'note', noteName: 'G4', beats: 0.5 },
+      { id: 'fg-b-7', kind: 'move', moveDir: 'forward', speed: 'turbo', seconds: 2 },
+      { id: 'fg-b-8', kind: 'sfx', sfx: 'victory' },
+    ],
   },
   {
     id: 'fg-musical-statues',
@@ -1923,6 +2124,14 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       'Whoever mBot’s ultrasonic eyes point at when it turns Red gets to do a silly dance!',
     ],
     codingIdea: 'Emerald Light → Jukebox Song → Disco Spin → Stop → Fire Red Light + Horn!',
+    starterBlocks: [
+      { id: 'fg-ms-1', kind: 'led', ledSide: 'both', colorHex: '#22c55e', colorName: 'Emerald' },
+      { id: 'fg-ms-2', kind: 'song', song: 'iceCreamVan' },
+      { id: 'fg-ms-3', kind: 'turn', turnDir: 'spin', speed: 'normal', seconds: 2 },
+      { id: 'fg-ms-4', kind: 'stop' },
+      { id: 'fg-ms-5', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+      { id: 'fg-ms-6', kind: 'sfx', sfx: 'beepHorn' },
+    ],
   },
   {
     id: 'fg-tape-maze',
@@ -1937,6 +2146,12 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       'Code the whole path in Free Lab and press Run on Real mBot — can it reach Octy hands-free without touching a wall?',
     ],
     codingIdea: 'Chain Forward + 90° Turn blocks, ending with Drive Until Friend Near → Ode to Joy!',
+    starterBlocks: [
+      { id: 'fg-mz-1', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
+      { id: 'fg-mz-2', kind: 'turn', turnDir: 'right', speed: 'normal', seconds: 1 },
+      { id: 'fg-mz-3', kind: 'driveUntil', condition: 'obstacleNear', distanceThresholdCm: 18, speed: 'gentle' },
+      { id: 'fg-mz-4', kind: 'song', song: 'odeToJoy' },
+    ],
   },
   {
     id: 'fg-air-band',
@@ -1951,6 +2166,35 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       'Perform a hands-free robot concert for Mum or Dad!',
     ],
     codingIdea: 'Repeat 8 → [ If Friend Near 15cm → High Do, If Path Clear → Sol ]',
+    starterBlocks: [
+      {
+        id: 'fg-ap-rep',
+        kind: 'repeat',
+        repeatCount: 8,
+        children: [
+          {
+            id: 'fg-ap-if1',
+            kind: 'ifSensor',
+            condition: 'obstacleNear',
+            distanceThresholdCm: 18,
+            children: [
+              { id: 'fg-ap-l1', kind: 'led', ledSide: 'both', colorHex: '#f46b87', colorName: 'Rose Pink' },
+              { id: 'fg-ap-n1', kind: 'note', noteName: 'C5', beats: 0.5 },
+            ],
+          },
+          {
+            id: 'fg-ap-if2',
+            kind: 'ifSensor',
+            condition: 'pathClear',
+            distanceThresholdCm: 18,
+            children: [
+              { id: 'fg-ap-l2', kind: 'led', ledSide: 'both', colorHex: '#38bdf8', colorName: 'Sky Cyan' },
+              { id: 'fg-ap-n2', kind: 'note', noteName: 'G4', beats: 0.5 },
+            ],
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'fg-plushie-taxi',
@@ -1965,5 +2209,13 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       'Stop the timer when you return home and try to beat your family record!',
     ],
     codingIdea: 'Use Live Drive & Piano + Jukebox Songs + Slalom Stopwatch!',
+    starterBlocks: [
+      { id: 'fg-tx-1', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+      { id: 'fg-tx-2', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
+      { id: 'fg-tx-3', kind: 'song', song: 'iceCreamVan' },
+      { id: 'fg-tx-4', kind: 'turn', turnDir: 'left', speed: 'normal', seconds: 1 },
+      { id: 'fg-tx-5', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
+      { id: 'fg-tx-6', kind: 'song', song: 'twinkle' },
+    ],
   },
 ];

@@ -1,7 +1,9 @@
 import type {
+  ArenaCollectible,
   ArenaToyProp,
   BlockItem,
   LiveBotState,
+  Mission,
   MissionCheckSummary,
   RgbColor,
   SensorCondition,
@@ -137,6 +139,9 @@ export interface RunProgramOptions {
   runOnHardware: boolean;
   hardware: MbotHardwareDriver;
   simAudio: boolean;
+  slowMo?: boolean;
+  collectibles?: ArenaCollectible[];
+  onCollect?: (collectibleId: string) => void;
   getState: () => LiveBotState;
   updateState: (updater: (prev: LiveBotState) => LiveBotState) => void;
   getArenaEnv: () => {
@@ -146,6 +151,96 @@ export interface RunProgramOptions {
   };
   onHighlightBlock: (blockId: string | null) => void;
   abortSignal: AbortSignal;
+}
+
+export function computeGhostPath(
+  blocks: BlockItem[],
+  startX: number,
+  startY: number,
+  startAngleDeg: number
+): Array<{ x: number; y: number }> {
+  let x = startX;
+  let y = startY;
+  let angle = startAngleDeg;
+  const pts: Array<{ x: number; y: number }> = [{ x, y }];
+
+  const walk = (items: BlockItem[], depth: number) => {
+    if (depth > 4 || pts.length > 90) return;
+    for (const b of items) {
+      if (pts.length > 90) break;
+      if (b.kind === 'move') {
+        const pwm = speedToPwm(b.speed || 'normal');
+        const dir = b.moveDir === 'backward' ? -1 : 1;
+        const distCm = dir * (pwm / 155) * 26 * (b.seconds ?? 1);
+        const rad = (angle * Math.PI) / 180;
+        x = Math.max(20, Math.min(380, x + Math.cos(rad) * distCm * PX_PER_CM));
+        y = Math.max(20, Math.min(300, y + Math.sin(rad) * distCm * PX_PER_CM));
+        pts.push({ x, y });
+      } else if (b.kind === 'turn') {
+        const pwm = speedToPwm(b.speed || 'normal');
+        const dir = b.turnDir || 'right';
+        const dur = b.seconds ?? (dir === 'spin' ? 2 : 1);
+        const vCm = (pwm / 155) * 26;
+        const delta = ((vCm * 2) / 52) * 90 * dur;
+        angle += dir === 'left' ? -delta : delta;
+      } else if (b.kind === 'driveUntil') {
+        const pwm = speedToPwm(b.speed || 'normal');
+        const distCm = (pwm / 155) * 26 * 1.4;
+        const rad = (angle * Math.PI) / 180;
+        x = Math.max(20, Math.min(380, x + Math.cos(rad) * distCm * PX_PER_CM));
+        y = Math.max(20, Math.min(300, y + Math.sin(rad) * distCm * PX_PER_CM));
+        pts.push({ x, y });
+      } else if (b.kind === 'repeat' && b.children?.length) {
+        const count = Math.max(1, Math.min(12, b.repeatCount ?? 4));
+        for (let i = 0; i < count; i++) walk(b.children, depth + 1);
+      } else if (b.kind === 'ifSensor' && b.children?.length) {
+        walk(b.children, depth + 1);
+      }
+    }
+  };
+
+  walk(blocks, 0);
+  return pts;
+}
+
+export function computeMissionStars(
+  mission: Mission,
+  summary: MissionCheckSummary
+): { stars: 1 | 2 | 3; reasons: string[] } {
+  let stars: 1 | 2 | 3 = 1;
+  const reasons: string[] = ['⭐ Mission goal completed!'];
+
+  const hasCleanStructure =
+    summary.maxRepeatCount >= 2 ||
+    (summary.totalCollectibles > 0 && summary.collectiblesFound >= summary.totalCollectibles) ||
+    summary.allFlattenedBlocks.length <= 8;
+
+  if (hasCleanStructure) {
+    stars = 2;
+    if (summary.totalCollectibles > 0 && summary.collectiblesFound >= summary.totalCollectibles) {
+      reasons.push('⭐⭐ Collected all rug stars!');
+    } else if (summary.maxRepeatCount >= 2) {
+      reasons.push('⭐⭐ Smart loop engineering!');
+    } else {
+      reasons.push('⭐⭐ Super neat & compact code!');
+    }
+  }
+
+  const hasFlairOrRealBot =
+    summary.ranOnRealBot ||
+    (summary.ledColorsUsed.size >= 1 && (summary.notesPlayed >= 1 || summary.songsPlayed.size >= 1 || summary.sfxPlayed.size >= 1)) ||
+    (mission.isBugBuster && summary.allFlattenedBlocks.length <= 7);
+
+  if (stars === 2 && hasFlairOrRealBot) {
+    stars = 3;
+    reasons.push(
+      summary.ranOnRealBot
+        ? '⭐⭐⭐ Real mBot Commander Bonus!'
+        : '⭐⭐⭐ Creative Lights & Sound Flair!'
+    );
+  }
+
+  return { stars, reasons };
 }
 
 function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
@@ -191,12 +286,18 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     runOnHardware,
     hardware,
     simAudio,
+    slowMo = false,
+    collectibles = [],
+    onCollect,
     getState,
     updateState,
     getArenaEnv,
     onHighlightBlock,
     abortSignal,
   } = opts;
+
+  const collectedIds = new Set<string>();
+  const timeScale = slowMo && !(runOnHardware && hardware.getMode() !== 'disconnected') ? 1.85 : 1;
 
   const allFlat = flattenBlocks(blocks);
   const summary: MissionCheckSummary = {
@@ -216,6 +317,9 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     totalTurnDegrees: 0,
     stoppedNearToy: false,
     stoppedOnBlackLine: false,
+    collectiblesFound: 0,
+    totalCollectibles: collectibles.length,
+    ranOnRealBot: runOnHardware && hardware.getMode() !== 'disconnected',
   };
 
   const useRealHw = runOnHardware && hardware.getMode() !== 'disconnected';
@@ -247,9 +351,10 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
         }
       }
 
-      await sleepAbortable(tickMs, abortSignal);
+      await sleepAbortable(Math.round(tickMs * timeScale), abortSignal);
 
       const env = getArenaEnv();
+      let newlyCollected: string | null = null;
       updateState((prev) => {
         const dt = tickMs / 1000;
         // Convert PWM (-255..255) to cm/sec (~28 cm/s at normal 155 PWM)
@@ -266,6 +371,14 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
         const rad = (nextAngle * Math.PI) / 180;
         const nextX = Math.max(20, Math.min(380, prev.x + Math.cos(rad) * linearCm * PX_PER_CM));
         const nextY = Math.max(20, Math.min(300, prev.y + Math.sin(rad) * linearCm * PX_PER_CM));
+
+        for (const item of collectibles) {
+          if (!collectedIds.has(item.id) && Math.hypot(nextX - item.x, nextY - item.y) <= 27) {
+            collectedIds.add(item.id);
+            summary.collectiblesFound = collectedIds.size;
+            newlyCollected = item.id;
+          }
+        }
 
         const trailColor =
           prev.leftLed.r + prev.leftLed.g + prev.leftLed.b > 30
@@ -298,6 +411,11 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
           lightLevel: useRealHw ? prev.lightLevel : virt.lightLevel,
         };
       });
+      if (newlyCollected) {
+        playSimTone(880, 95, simAudio);
+        window.setTimeout(() => playSimTone(1175, 120, simAudio), 95);
+        onCollect?.(newlyCollected);
+      }
     }
 
     updateState((prev) => ({ ...prev, leftSpeed: 0, rightSpeed: 0 }));
@@ -348,7 +466,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
             rightLed: side === 'both' || side === 'right' ? rgb : prev.rightLed,
           }));
           if (useRealHw) await hardware.setLeds(side, rgb);
-          await sleepAbortable(220, abortSignal);
+          await sleepAbortable(Math.round(220 * timeScale), abortSignal);
           break;
         }
         case 'ledOff': {
@@ -408,7 +526,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
           break;
         }
         case 'wait': {
-          await sleepAbortable(Math.round((block.seconds ?? 1) * 1000), abortSignal);
+          await sleepAbortable(Math.round((block.seconds ?? 1) * 1000 * timeScale), abortSignal);
           break;
         }
         case 'repeat': {
