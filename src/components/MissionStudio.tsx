@@ -306,6 +306,48 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     commitBlocks((prev) => moveRec(prev));
   };
 
+  const moveBlockIntoContainer = (blockId: string, containerId: string) => {
+    if (blockId === containerId) return;
+    const moveIntoRec = (list: BlockItem[]): BlockItem[] => {
+      const bIdx = list.findIndex((b) => b.id === blockId);
+      const cIdx = list.findIndex((b) => b.id === containerId);
+      if (bIdx !== -1 && cIdx !== -1) {
+        const moving = list[bIdx];
+        return list
+          .filter((b) => b.id !== blockId)
+          .map((b) =>
+            b.id === containerId
+              ? { ...b, children: [...(b.children || []), moving] }
+              : b
+          );
+      }
+      return list.map((b) => (b.children ? { ...b, children: moveIntoRec(b.children) } : b));
+    };
+    commitBlocks((prev) => moveIntoRec(prev));
+  };
+
+  const moveBlockOutOfContainer = (blockId: string) => {
+    const moveOutRec = (list: BlockItem[]): BlockItem[] => {
+      const out: BlockItem[] = [];
+      for (const item of list) {
+        if (item.children?.some((c) => c.id === blockId)) {
+          const moving = item.children.find((c) => c.id === blockId)!;
+          out.push({
+            ...item,
+            children: item.children.filter((c) => c.id !== blockId),
+          });
+          out.push(moving);
+        } else if (item.children) {
+          out.push({ ...item, children: moveOutRec(item.children) });
+        } else {
+          out.push(item);
+        }
+      }
+      return out;
+    };
+    commitBlocks((prev) => moveOutRec(prev));
+  };
+
   const handleStop = async () => {
     abortRef.current?.abort();
     setIsRunning(false);
@@ -393,9 +435,33 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     ? MISSIONS[MISSIONS.findIndex((m) => m.id === mission.id) + 1] || null
     : null;
 
-  const renderBlockCard = (block: BlockItem, index: number, siblingsCount: number, depth = 0) => {
+  const renderBlockCard = (
+    block: BlockItem,
+    index: number,
+    siblings: BlockItem[],
+    depth = 0
+  ) => {
+    const siblingsCount = siblings.length;
     const isActive = activeBlockId === block.id;
     const isTargetContainer = targetContainerId === block.id;
+    const isContainer = block.kind === 'repeat' || block.kind === 'ifSensor';
+
+    // Find nearest Repeat/If container among siblings (so Ilse can tuck any block into a loop in 1 tap!)
+    const canNestIntoSibling = depth < 2 && !(isContainer && (block.children?.length || 0) > 0);
+    let nearestContainer: BlockItem | null = null;
+    if (canNestIntoSibling) {
+      let bestDist = Infinity;
+      for (let sIdx = 0; sIdx < siblings.length; sIdx++) {
+        const sib = siblings[sIdx];
+        if (sib.id === block.id) continue;
+        if (sib.kind !== 'repeat' && sib.kind !== 'ifSensor') continue;
+        const d = Math.abs(sIdx - index);
+        if (d < bestDist) {
+          bestDist = d;
+          nearestContainer = sib;
+        }
+      }
+    }
 
     let bgClass = 'bg-[#e8f4ff] border-[#9bc9f5]';
     if (block.kind === 'led' || block.kind === 'ledOff') bgClass = 'bg-[#f3f0ff] border-[#c4b5fd]';
@@ -738,8 +804,28 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             )}
           </div>
 
-          {/* Up / Down / Delete Controls */}
-          <div className="flex items-center gap-1">
+          {/* Into Loop / Out of Loop / Up / Down / Delete Controls */}
+          <div className="flex items-center gap-1 flex-wrap">
+            {depth > 0 && (
+              <button
+                type="button"
+                onClick={() => moveBlockOutOfContainer(block.id)}
+                className="px-2 py-1 rounded-lg bg-white/90 hover:bg-[#fff4db] border border-[#f8cc71] text-[11px] font-extrabold text-[#92400e]"
+                title="Pull this block out of the loop"
+              >
+                ↖ Out
+              </button>
+            )}
+            {nearestContainer && (
+              <button
+                type="button"
+                onClick={() => moveBlockIntoContainer(block.id, nearestContainer!.id)}
+                className="px-2 py-1 rounded-lg bg-white/90 hover:bg-[#f3f0ff] border border-[#c4b5fd] text-[11px] font-extrabold text-[#5643c7]"
+                title={`Move this block inside the ${nearestContainer.kind === 'repeat' ? 'Repeat loop' : 'If block'}`}
+              >
+                ↳ Into {nearestContainer.kind === 'repeat' ? 'loop' : 'If'}
+              </button>
+            )}
             <button
               type="button"
               disabled={index === 0}
@@ -774,11 +860,11 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
           <div className="mt-2.5 pl-2 border-l-4 border-white/80 flex flex-col gap-2">
             {(block.children || []).length === 0 ? (
               <div className="text-xs text-[#6d7891] italic bg-white/60 rounded-xl px-3 py-2">
-                Empty inside — tap &ldquo;+ Add blocks inside here&rdquo; below!
+                Empty inside — tap &ldquo;+ Add blocks inside here&rdquo; below, or tap &ldquo;↳ Into {block.kind === 'repeat' ? 'loop' : 'If'}&rdquo; on any block!
               </div>
             ) : (
-              (block.children || []).map((child, cIdx) =>
-                renderBlockCard(child, cIdx, (block.children || []).length, depth + 1)
+              (block.children || []).map((child, cIdx, arr) =>
+                renderBlockCard(child, cIdx, arr, depth + 1)
               )
             )}
             <button
@@ -1530,7 +1616,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                 Tap any colourful block button above to snap your first robot command here! ✨
               </div>
             ) : (
-              blocks.map((b, idx) => renderBlockCard(b, idx, blocks.length, 0))
+              blocks.map((b, idx, arr) => renderBlockCard(b, idx, arr, 0))
             )}
           </div>
 
