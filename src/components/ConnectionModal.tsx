@@ -59,11 +59,11 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
     }
   };
 
-  const handleBluetooth = async () => {
+  const handleBluetooth = async (acceptAll = false) => {
     setErrorMsg(null);
     setBusy('ble');
     try {
-      await hardware.connectBluetooth();
+      await hardware.connectBluetooth(acceptAll);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (!/cancelled|chosen/i.test(msg)) {
@@ -146,26 +146,36 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
         )}
 
         {/* Two Big Chromebook Connection Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-4">
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={handleBluetooth}
-            className="rounded-3xl border-2 border-[#c4b5fd] bg-[#f7f5ff] hover:bg-[#ede8ff] p-4 text-left flex flex-col justify-between gap-3 transition"
-          >
-            <div className="w-11 h-11 rounded-2xl bg-[#7c68d8] text-white flex items-center justify-center">
-              <Bluetooth className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="font-black text-base text-[#25304a]">
-                {busy === 'ble' ? 'Searching Bluetooth...' : '1. Wireless Bluetooth'}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-3">
+          <div className="rounded-3xl border-2 border-[#c4b5fd] bg-[#f7f5ff] p-4 flex flex-col justify-between gap-3">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => handleBluetooth(false)}
+              className="text-left flex flex-col gap-3 hover:opacity-90 transition"
+            >
+              <div className="w-11 h-11 rounded-2xl bg-[#7c68d8] text-white flex items-center justify-center">
+                <Bluetooth className="w-6 h-6" />
               </div>
-              <p className="text-xs font-bold text-[#6d7891] mt-1 leading-relaxed">
-                Switch mBot ON (blue LED on Bluetooth module blinks), click here, and pick{' '}
-                <strong>Makeblock_LE</strong> or <strong>mBot</strong>.
-              </p>
-            </div>
-          </button>
+              <div>
+                <div className="font-black text-base text-[#25304a]">
+                  {busy === 'ble' ? 'Searching Bluetooth...' : '1. Wireless Bluetooth'}
+                </div>
+                <p className="text-xs font-bold text-[#6d7891] mt-1 leading-relaxed">
+                  Unplug USB, switch mBot ON (blue LED blinks), click here, and pick{' '}
+                  <strong>Makeblock_LE</strong> or <strong>mBot</strong>.
+                </p>
+              </div>
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => handleBluetooth(true)}
+              className="w-full py-1.5 px-3 rounded-xl bg-white border border-[#c4b5fd] text-[#5643c7] text-[11px] font-extrabold hover:bg-[#ede8ff] transition"
+            >
+              🔍 Not listed? Show All Nearby Bluetooth Devices
+            </button>
+          </div>
 
           <button
             type="button"

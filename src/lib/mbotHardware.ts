@@ -163,7 +163,7 @@ export class MbotHardwareDriver {
     await this.playTone(523, 120);
   }
 
-  public async connectBluetooth(): Promise<void> {
+  public async connectBluetooth(acceptAll = false): Promise<void> {
     if (!MbotHardwareDriver.isBluetoothSupported()) {
       throw new Error('Web Bluetooth is not enabled in this browser. On Chromebook, make sure Bluetooth is switched On.');
     }
@@ -175,52 +175,90 @@ export class MbotHardwareDriver {
 
     const SERVICE_FFE0 = '0000ffe0-0000-1000-8000-00805f9b34fb';
     const SERVICE_FFE1 = '0000ffe1-0000-1000-8000-00805f9b34fb';
+    const SERVICE_FFF0 = '0000fff0-0000-1000-8000-00805f9b34fb';
+    const SERVICE_NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const ALL_UART_SERVICES = [SERVICE_FFE0, SERVICE_FFE1, SERVICE_FFF0, SERVICE_NUS];
 
-    const device = await navBle.requestDevice({
-      filters: [
-        { services: [SERVICE_FFE0] },
-        { namePrefix: 'Makeblock' },
-        { namePrefix: 'mBot' },
-      ],
-      optionalServices: [SERVICE_FFE0, SERVICE_FFE1],
-    });
+    const requestOpts = acceptAll
+      ? {
+          acceptAllDevices: true,
+          optionalServices: ALL_UART_SERVICES,
+        }
+      : {
+          filters: [
+            { services: [SERVICE_FFE0] },
+            { services: [SERVICE_FFE1] },
+            { services: [SERVICE_FFF0] },
+            { namePrefix: 'Makeblock' },
+            { namePrefix: 'mBot' },
+            { namePrefix: 'MBOT' },
+            { namePrefix: 'HMSoft' },
+            { namePrefix: 'BT05' },
+            { namePrefix: 'MLT-BT05' },
+          ],
+          optionalServices: ALL_UART_SERVICES,
+        };
+
+    const device = await navBle.requestDevice(requestOpts);
 
     if (!device.gatt) {
       throw new Error('Selected Bluetooth device does not support BLE GATT.');
     }
 
     const server = await device.gatt.connect();
-    let service: WebBluetoothService;
-    try {
-      service = await server.getPrimaryService(SERVICE_FFE0);
-    } catch {
-      const services = await server.getPrimaryServices();
-      if (!services.length) {
-        throw new Error('Could not find Makeblock BLE UART service (0xFFE0) on this mBot.');
+    const discoveredServices: WebBluetoothService[] = [];
+    for (const uuid of ALL_UART_SERVICES) {
+      try {
+        discoveredServices.push(await server.getPrimaryService(uuid));
+      } catch {
+        // service not present on this device
       }
-      service = services[0];
+    }
+    if (discoveredServices.length === 0) {
+      try {
+        discoveredServices.push(...(await server.getPrimaryServices()));
+      } catch {
+        // ignore
+      }
+    }
+    if (discoveredServices.length === 0) {
+      throw new Error(
+        'Connected to Bluetooth device, but no Makeblock BLE UART service (FFE0/FFE1/FFF0) was found.'
+      );
     }
 
-    const chars = await service.getCharacteristics();
     let txChar: WebBluetoothCharacteristic | null = null;
     let rxChar: WebBluetoothCharacteristic | null = null;
 
-    for (const c of chars) {
-      if (c.uuid.includes('ffe3') && (c.properties.writeWithoutResponse || c.properties.write)) {
-        txChar = c;
+    for (const service of discoveredServices) {
+      let chars: WebBluetoothCharacteristic[] = [];
+      try {
+        chars = await service.getCharacteristics();
+      } catch {
+        continue;
       }
-      if (c.uuid.includes('ffe2') && c.properties.notify) {
-        rxChar = c;
+      for (const c of chars) {
+        const u = c.uuid.toLowerCase();
+        if (
+          (u.includes('ffe3') || u.includes('fff2') || u.includes('6e400002')) &&
+          (c.properties.writeWithoutResponse || c.properties.write)
+        ) {
+          txChar = c;
+        }
+        if ((u.includes('ffe2') || u.includes('fff1') || u.includes('6e400003')) && c.properties.notify) {
+          rxChar = c;
+        }
       }
-    }
-    // Fallback for HM-10 single-characteristic BLE modules (0xFFE1 handles both write + notify)
-    for (const c of chars) {
-      if (!txChar && (c.properties.writeWithoutResponse || c.properties.write)) {
-        txChar = c;
+      // Fallback for single-characteristic HM-10 / FFE1 BLE modules
+      for (const c of chars) {
+        if (!txChar && (c.properties.writeWithoutResponse || c.properties.write)) {
+          txChar = c;
+        }
+        if (!rxChar && c.properties.notify) {
+          rxChar = c;
+        }
       }
-      if (!rxChar && c.properties.notify) {
-        rxChar = c;
-      }
+      if (txChar && rxChar) break;
     }
 
     if (!txChar) {
@@ -249,9 +287,11 @@ export class MbotHardwareDriver {
     this.bleDevice = device;
     this.bleTxChar = txChar;
     this.rxBuffer = [];
+    this.firmwareResponded = false;
     this.setMode('bluetooth', device.name || 'mBot Bluetooth');
     this.startSensorPolling();
 
+    await this.enqueuePacket(new Uint8Array([0xff, 0x55, 0x03, IDX_VERSION, ACT_GET, DEV_VERSION]));
     await this.setLeds('both', { r: 124, g: 104, b: 216 });
     await this.playTone(659, 120);
   }
