@@ -33,8 +33,19 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint and run tests
+        run: npm run lint && npm test
+
       - name: Build static bundle
         run: npm run build
+
+      - name: Verify non-empty build assets
+        run: |
+          test -s dist/index.html
+          test -s dist/manifest.json
+          test -s dist/assets/*.css
+          test -s dist/assets/*.js
+          test -s dist/toys/lamby.gif
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

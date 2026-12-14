@@ -45,9 +45,15 @@ export const FloorGames: React.FC<FloorGamesProps> = ({
 
   useEffect(() => {
     return () => {
-      if (timerRef.current) window.clearInterval(timerRef.current);
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+        if (hardware.getMode() !== 'disconnected') {
+          void hardware.stopAll();
+        }
+      }
     };
-  }, []);
+  }, [hardware]);
 
   const startStatuesParty = async () => {
     await stopStatuesParty();

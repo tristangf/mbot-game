@@ -18,7 +18,7 @@ import {
   Undo2,
   Volume2,
 } from 'lucide-react';
-import { cloneBlocks, getMissionCollectibles, makeBlockId, MISSIONS, TOY_FRIENDS } from '../data/curriculum';
+import { BUG_BUSTER_MISSIONS, cloneBlocks, getMissionCollectibles, makeBlockId, MISSIONS, TOY_FRIENDS } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import {
   computeGhostPath,
@@ -435,9 +435,12 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     }
   };
 
-  const nextMission = mission
-    ? MISSIONS[MISSIONS.findIndex((m) => m.id === mission.id) + 1] || null
-    : null;
+  const nextMission = (() => {
+    if (!mission) return null;
+    const pool = mission.isBugBuster ? BUG_BUSTER_MISSIONS : MISSIONS;
+    const idx = pool.findIndex((m) => m.id === mission.id);
+    return idx >= 0 ? pool[idx + 1] || null : null;
+  })();
 
   const renderBlockCard = (
     block: BlockItem,

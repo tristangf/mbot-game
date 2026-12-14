@@ -51,8 +51,16 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   const [simonPhase, setSimonPhase] = useState<'idle' | 'showing' | 'playing' | 'gameover'>('idle');
   const [litPad, setLitPad] = useState<number | null>(null);
   const [simonScore, setSimonScore] = useState(0);
+  const simonRunIdRef = useRef(0);
 
-  const flashPad = async (padId: number, durationMs = 360) => {
+  useEffect(() => {
+    return () => {
+      simonRunIdRef.current += 1;
+    };
+  }, []);
+
+  const flashPad = async (padId: number, durationMs = 360, runId?: number) => {
+    if (runId !== undefined && simonRunIdRef.current !== runId) return;
     const pad = SIMON_PADS[padId];
     setLitPad(padId);
     playSimTone(pad.hz, durationMs, calibration.simAudio);
@@ -61,33 +69,40 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
       void hardware.playTone(pad.hz, durationMs);
     }
     await new Promise((r) => window.setTimeout(r, durationMs));
+    if (runId !== undefined && simonRunIdRef.current !== runId) return;
     setLitPad(null);
     await new Promise((r) => window.setTimeout(r, 150));
   };
 
-  const playSimonSequence = async (seq: number[]) => {
+  const playSimonSequence = async (seq: number[], runId: number) => {
     setSimonPhase('showing');
     setSimonInput([]);
     await new Promise((r) => window.setTimeout(r, 350));
     for (const padId of seq) {
-      await flashPad(padId, 380);
+      if (simonRunIdRef.current !== runId) return;
+      await flashPad(padId, 380, runId);
     }
+    if (simonRunIdRef.current !== runId) return;
     setSimonPhase('playing');
   };
 
   const startSimonGame = () => {
+    simonRunIdRef.current += 1;
+    const runId = simonRunIdRef.current;
     const first = Math.floor(Math.random() * 4);
     const seq = [first];
     setSimonScore(0);
     setSimonSeq(seq);
     setMood('curious');
     setStatusBubble(`Watch my lights and listen closely, ${calibration.commanderName}!`);
-    void playSimonSequence(seq);
+    void playSimonSequence(seq, runId);
   };
 
   const handleSimonTap = async (padId: number) => {
     if (simonPhase !== 'playing') return;
-    await flashPad(padId, 240);
+    const runId = simonRunIdRef.current;
+    await flashPad(padId, 240, runId);
+    if (simonRunIdRef.current !== runId) return;
     const nextIdx = simonInput.length;
     if (simonSeq[nextIdx] !== padId) {
       setSimonPhase('gameover');
@@ -111,7 +126,11 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
       setStatusBubble(`Awesome memory! Round ${nextScore} cleared — here comes Round ${nextScore + 1}! ✨`);
       const nextSeq = [...simonSeq, Math.floor(Math.random() * 4)];
       setSimonSeq(nextSeq);
-      window.setTimeout(() => void playSimonSequence(nextSeq), 650);
+      window.setTimeout(() => {
+        if (simonRunIdRef.current === runId) {
+          void playSimonSequence(nextSeq, runId);
+        }
+      }, 650);
     }
   };
 
