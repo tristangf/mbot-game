@@ -46,10 +46,13 @@ const IDX_BUTTON_PUSH = 0x80;
 const DEV_VERSION = 0;
 const DEV_ULTRASONIC = 1;
 const DEV_LIGHT = 3;
-const DEV_JOYSTICK = 5;
 const DEV_RGBLED = 8;
+const DEV_MOTOR = 10;
 const DEV_LINEFOLLOWER = 17;
 const DEV_TONE = 34;
+
+const PORT_M1 = 9;
+const PORT_M2 = 10;
 
 const ACT_GET = 1;
 const ACT_RUN = 2;
@@ -474,6 +477,8 @@ export class MbotHardwareDriver {
           } else if (this.bleTxChar.writeValue) {
             await this.bleTxChar.writeValue(packet);
           }
+          // Gentle pacing so mBot's BLE-to-UART bridge never drops back-to-back packets
+          await new Promise((r) => setTimeout(r, 25));
         }
       })
       .catch(() => {
@@ -484,6 +489,7 @@ export class MbotHardwareDriver {
 
   private startSensorPolling(): void {
     this.stopSensorPolling();
+    const intervalMs = this.mode === 'bluetooth' ? 400 : 240;
     this.pollTimer = window.setInterval(() => {
       if (this.mode === 'disconnected') return;
       const cal = this.calibration;
@@ -495,7 +501,7 @@ export class MbotHardwareDriver {
       } else {
         void this.requestSensor(IDX_LIGHT, DEV_LIGHT, cal.lightPort);
       }
-    }, 240);
+    }, intervalMs);
   }
 
   private stopSensorPolling(): void {
@@ -510,7 +516,7 @@ export class MbotHardwareDriver {
     return this.enqueuePacket(new Uint8Array([0xff, 0x55, 0x04, idx, ACT_GET, device, port]));
   }
 
-  public setMotors(leftLogical: number, rightLogical: number): Promise<void> {
+  public async setMotors(leftLogical: number, rightLogical: number): Promise<void> {
     const cal = this.calibration;
     let l = cal.invertLeft ? -leftLogical : leftLogical;
     let r = cal.invertRight ? -rightLogical : rightLogical;
@@ -524,8 +530,12 @@ export class MbotHardwareDriver {
     const m2Physical = r;
     const [lLo, lHi] = int16Bytes(m1Physical);
     const [rLo, rHi] = int16Bytes(m2Physical);
-    return this.enqueuePacket(
-      new Uint8Array([0xff, 0x55, 0x07, 0x00, ACT_RUN, DEV_JOYSTICK, lLo, lHi, rLo, rHi])
+    // Send individual Makeblock DEV_MOTOR (0x0A) frames for M1 (Port 9) and M2 (Port 10)
+    await this.enqueuePacket(
+      new Uint8Array([0xff, 0x55, 0x06, 0x00, ACT_RUN, DEV_MOTOR, PORT_M1, lLo, lHi])
+    );
+    await this.enqueuePacket(
+      new Uint8Array([0xff, 0x55, 0x06, 0x00, ACT_RUN, DEV_MOTOR, PORT_M2, rLo, rHi])
     );
   }
 
