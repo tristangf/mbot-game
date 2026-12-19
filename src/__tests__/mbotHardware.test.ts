@@ -80,4 +80,34 @@ describe('MbotHardwareDriver Makeblock FF 55 Protocol', () => {
       { lineValue: 3 },
     ]);
   });
+
+  it('triggers onBrownout when disconnecting unexpectedly right after a motor command', async () => {
+    let brownouts = 0;
+    const driver = new MbotHardwareDriver(BASE_CAL, undefined, undefined, () => {
+      brownouts += 1;
+    });
+    const internal = driver as unknown as {
+      mode: string;
+      bleTxChar: {
+        properties: { write: boolean; writeWithoutResponse: boolean; notify: boolean };
+        writeValueWithoutResponse: (p: Uint8Array) => Promise<void>;
+      };
+      cleanupDisconnected: () => void;
+    };
+    internal.mode = 'bluetooth';
+    internal.bleTxChar = {
+      properties: { write: true, writeWithoutResponse: true, notify: false },
+      writeValueWithoutResponse: async () => {},
+    };
+
+    await driver.setMotors(155, 155);
+    internal.cleanupDisconnected();
+    expect(brownouts).toBe(1);
+
+    // Manual disconnect should NOT trigger a brownout alert
+    internal.mode = 'bluetooth';
+    await driver.setMotors(155, 155);
+    await driver.disconnect();
+    expect(brownouts).toBe(1);
+  });
 });

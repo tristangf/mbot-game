@@ -26,6 +26,7 @@ export interface MbotCalibration {
   swapMotors: boolean;
   invertLeft: boolean;
   invertRight: boolean;
+  turn90Seconds?: number; // Real-floor calibrated seconds for a 90° right-angle turn (default 0.55s)
   ultrasonicPort: number; // default 3
   linePort: number;       // default 2
   lightPort: number;      // default 6 (onboard)

@@ -389,6 +389,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         hardware,
         simAudio: calibration.simAudio,
         slowMo,
+        turn90Seconds: calibration.turn90Seconds ?? 0.55,
         collectibles,
         onCollect: (cid) =>
           setCollectedIds((prev) => (prev.includes(cid) ? prev : [...prev, cid])),
@@ -555,9 +556,9 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   }
                   className="bg-white rounded-xl px-2 py-1 border border-[#bfdcf9] text-xs font-extrabold"
                 >
-                  {[0.5, 0.75, 1, 1.5, 2].map((sec) => (
+                  {[0.2, 0.3, 0.4, 0.5, 0.75, 1, 1.5, 2].map((sec) => (
                     <option key={sec} value={String(sec)}>
-                      {sec}s {sec === 1 ? '(~90°)' : ''}
+                      {sec}s {sec === 1 ? '(~90°)' : sec === 2 ? '(~180°)' : ''}
                     </option>
                   ))}
                 </select>

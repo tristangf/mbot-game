@@ -125,6 +125,7 @@ export function App() {
   });
 
   const [studioKey, setStudioKey] = useState(0);
+  const [brownoutAlert, setBrownoutAlert] = useState(false);
 
   const [hardware] = useState(
     () =>
@@ -143,8 +144,12 @@ export function App() {
           setConnectionMode(mode);
           setDeviceLabel(label);
           if (mode !== 'disconnected') {
+            setBrownoutAlert(false);
             setProgress((prev) => ({ ...prev, realBotConnectedEver: true }));
           }
+        },
+        () => {
+          setBrownoutAlert(true);
         }
       )
   );
@@ -375,6 +380,30 @@ export function App() {
             </button>
           </div>
         </header>
+
+        {brownoutAlert && (
+          <div className="rounded-3xl bg-[#fff4e6] border-2 border-[#f59e0b] px-4 py-3 shadow-sm flex items-center justify-between gap-3 flex-wrap">
+            <div className="text-xs sm:text-sm font-extrabold text-[#92400e]">
+              🔋 Looks like {calibration.botName} disconnected right as the wheels started—the AA batteries might be getting low! Try fresh batteries, then reconnect.
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConnectModalOpen(true)}
+                className="px-3 py-1.5 rounded-xl bg-[#f59e0b] text-white text-xs font-black hover:bg-[#d97706]"
+              >
+                Reconnect
+              </button>
+              <button
+                type="button"
+                onClick={() => setBrownoutAlert(false)}
+                className="px-2.5 py-1.5 rounded-xl bg-white border border-[#f5d08a] text-xs font-extrabold text-[#92400e]"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* ===================== TAB 1: HOME WORLDS MAP ===================== */}
         {tab === 'map' && (

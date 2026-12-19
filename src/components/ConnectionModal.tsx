@@ -82,6 +82,15 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
     }, 550);
   };
 
+  const testTurn90 = async () => {
+    if (connectionMode === 'disconnected') return;
+    const sec = calibration.turn90Seconds ?? 0.55;
+    await hardware.setMotors(155, -155);
+    window.setTimeout(() => {
+      void hardware.setMotors(0, 0);
+    }, Math.round(sec * 1000));
+  };
+
   return (
     <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl border-2 border-[#eee6dc] max-w-xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
@@ -244,6 +253,40 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     Flip Right Wheel
                   </label>
                 </div>
+              </div>
+
+              <div className="pt-2 border-t border-[#ebe2d8] flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-bold text-[#25304a]">
+                    📐 90° Right-Angle Turn Calibration:{' '}
+                    <span className="text-[#5643c7] font-black">
+                      {(calibration.turn90Seconds ?? 0.55).toFixed(2)}s
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={connectionMode === 'disconnected'}
+                    onClick={testTurn90}
+                    className="px-2.5 py-1 rounded-lg bg-[#f3f0ff] border border-[#c4b5fd] text-[#5643c7] disabled:opacity-45 font-extrabold text-xs hover:bg-[#e5deff]"
+                  >
+                    ↪️ Test 90° Turn
+                  </button>
+                </div>
+                <input
+                  type="range"
+                  aria-label="90 degree turn duration in seconds"
+                  min={0.15}
+                  max={1.2}
+                  step={0.05}
+                  value={calibration.turn90Seconds ?? 0.55}
+                  onChange={(e) =>
+                    onUpdateCalibration({ turn90Seconds: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#7c68d8]"
+                />
+                <p className="text-[11px] text-[#6d7891]">
+                  Smooth floors turn faster than thick carpet! Lower this if mBot turns past 90°, or raise it if it turns too little—every &ldquo;~90°&rdquo; turn block automatically uses this time on your real mBot.
+                </p>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[#ebe2d8]">

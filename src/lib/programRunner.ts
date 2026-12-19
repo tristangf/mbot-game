@@ -140,6 +140,7 @@ export interface RunProgramOptions {
   hardware: MbotHardwareDriver;
   simAudio: boolean;
   slowMo?: boolean;
+  turn90Seconds?: number;
   collectibles?: ArenaCollectible[];
   onCollect?: (collectibleId: string) => void;
   getState: () => LiveBotState;
@@ -287,6 +288,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     hardware,
     simAudio,
     slowMo = false,
+    turn90Seconds = 0.55,
     collectibles = [],
     onCollect,
     getState,
@@ -328,15 +330,19 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     leftPwm: number,
     rightPwm: number,
     durationSec: number,
-    stopCondition?: { cond: SensorCondition; thresholdCm: number }
+    stopCondition?: { cond: SensorCondition; thresholdCm: number },
+    hardwareDurationSec?: number
   ) => {
     updateState((prev) => ({ ...prev, leftSpeed: leftPwm, rightSpeed: rightPwm }));
     if (useRealHw) {
       await hardware.setMotors(leftPwm, rightPwm);
     }
 
+    const effectiveDurationSec =
+      useRealHw && hardwareDurationSec !== undefined ? hardwareDurationSec : durationSec;
     const tickMs = 50;
-    const totalTicks = Math.max(1, Math.round((durationSec * 1000) / tickMs));
+    const totalTicks = Math.max(1, Math.round((effectiveDurationSec * 1000) / tickMs));
+    const simStepScale = durationSec / Math.max(0.05, effectiveDurationSec);
 
     for (let t = 0; t < totalTicks; t++) {
       if (abortSignal.aborted) throw new Error('ABORTED');
@@ -356,7 +362,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
       const env = getArenaEnv();
       let newlyCollected: string | null = null;
       updateState((prev) => {
-        const dt = tickMs / 1000;
+        const dt = (tickMs / 1000) * simStepScale;
         // Convert PWM (-255..255) to cm/sec (~28 cm/s at normal 155 PWM)
         const vLeftCm = (leftPwm / 155) * 26;
         const vRightCm = (rightPwm / 155) * 26;
@@ -440,10 +446,12 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
           const pwm = speedToPwm(block.speed || 'normal');
           const dir = block.turnDir || 'right';
           const dur = block.seconds ?? (dir === 'spin' ? 2 : 1);
+          // On real hardware, scale 1.0s (~90° in sim) to the floor-calibrated turn90Seconds!
+          const hwDur = Math.max(0.1, Math.round(dur * turn90Seconds * 100) / 100);
           if (dir === 'left') {
-            await stepPhysics(-pwm, pwm, dur);
+            await stepPhysics(-pwm, pwm, dur, undefined, hwDur);
           } else {
-            await stepPhysics(pwm, -pwm, dur);
+            await stepPhysics(pwm, -pwm, dur, undefined, hwDur);
           }
           break;
         }

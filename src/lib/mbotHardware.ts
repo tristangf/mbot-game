@@ -87,22 +87,27 @@ export class MbotHardwareDriver {
 
   private rxBuffer: number[] = [];
   private firmwareResponded = false;
+  private manualDisconnect = false;
+  private lastMotorRunAt = 0;
   private writeChain: Promise<void> = Promise.resolve();
   private pollTimer: number | null = null;
   private pollStep = 0;
 
   private onSensorCallback?: (data: SensorSnapshot) => void;
   private onConnectionCallback?: (mode: ConnectionMode, label: string) => void;
+  private onBrownoutCallback?: () => void;
   private calibration: MbotCalibration;
 
   constructor(
     initialCalibration: MbotCalibration,
     onSensor?: (data: SensorSnapshot) => void,
-    onConnection?: (mode: ConnectionMode, label: string) => void
+    onConnection?: (mode: ConnectionMode, label: string) => void,
+    onBrownout?: () => void
   ) {
     this.calibration = initialCalibration;
     this.onSensorCallback = onSensor;
     this.onConnectionCallback = onConnection;
+    this.onBrownoutCallback = onBrownout;
   }
 
   public setCalibration(next: MbotCalibration): void {
@@ -300,6 +305,7 @@ export class MbotHardwareDriver {
   }
 
   public async disconnect(): Promise<void> {
+    this.manualDisconnect = true;
     this.stopSensorPolling();
     try {
       if (this.mode !== 'disconnected') {
@@ -333,15 +339,21 @@ export class MbotHardwareDriver {
       }
     }
     this.cleanupDisconnected();
+    this.manualDisconnect = false;
   }
 
   private cleanupDisconnected(): void {
+    const wasConnected = this.mode !== 'disconnected';
+    const recentMotorSpike = Date.now() - this.lastMotorRunAt <= 2500;
     this.stopSensorPolling();
     this.bleDevice = null;
     this.bleTxChar = null;
     this.serialPort = null;
     this.serialReader = null;
     this.setMode('disconnected', '');
+    if (wasConnected && !this.manualDisconnect && recentMotorSpike) {
+      this.onBrownoutCallback?.();
+    }
   }
 
   private setMode(mode: ConnectionMode, label: string): void {
@@ -517,6 +529,9 @@ export class MbotHardwareDriver {
   }
 
   public async setMotors(leftLogical: number, rightLogical: number): Promise<void> {
+    if (leftLogical !== 0 || rightLogical !== 0) {
+      this.lastMotorRunAt = Date.now();
+    }
     const cal = this.calibration;
     let l = cal.invertLeft ? -leftLogical : leftLogical;
     let r = cal.invertRight ? -rightLogical : rightLogical;
