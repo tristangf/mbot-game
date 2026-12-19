@@ -900,7 +900,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
   const isCompleted = mission ? completedMissionIds.includes(mission.id) : false;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 pb-20">
       {/* Top Breadcrumb Bar */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <button
@@ -1621,8 +1621,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             </div>
           )}
 
-          {/* Block Stack */}
-          <div className="flex flex-col gap-2 min-h-[210px] max-h-[460px] overflow-y-auto pr-1">
+          {/* Block Stack — flows naturally with single page scroll (no inner scroll trap!) */}
+          <div className="flex flex-col gap-2 min-h-[210px] pb-3">
             {blocks.length === 0 ? (
               <div className="rounded-2xl border-2 border-dashed border-[#dfd5c9] p-8 text-center text-sm font-bold text-[#6d7891]">
                 Tap any colourful block button above to snap your first robot command here! ✨
@@ -1632,8 +1632,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             )}
           </div>
 
-          {/* Big Action Buttons */}
-          <div className="pt-2 border-t border-[#eee6dc] flex items-center gap-2.5 flex-wrap">
+          {/* Sticky Action Bar — always 1 tap away without burying bottom blocks */}
+          <div className="sticky bottom-2 z-20 bg-white/95 backdrop-blur-sm rounded-2xl p-2.5 -mx-1 border-2 border-[#eee6dc] shadow-[0_-6px_20px_rgba(37,48,74,0.08)] flex items-center gap-2.5 flex-wrap">
             {!isRunning ? (
               <>
                 <button
@@ -1689,8 +1689,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
           </div>
         </div>
 
-        {/* Right: 2D Virtual Arena (5 cols) */}
-        <div className="lg:col-span-5">
+        {/* Right: Sticky 2D Virtual Arena (5 cols) */}
+        <div className="lg:col-span-5 lg:sticky lg:top-4 self-start">
           <VirtualArena
             botState={botState}
             calibration={calibration}
