@@ -234,4 +234,56 @@ describe('Block Program Runner & 3-Star Mastery', () => {
       Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true });
     }
   });
+
+  it('waits on startTrigger and waitUntil until the sensor condition becomes true', async () => {
+    const origSetTimeout = globalThis.setTimeout;
+    const fastWindow = {
+      setTimeout: (fn: () => void) => origSetTimeout(fn, 0),
+      clearTimeout: (id: number) => globalThis.clearTimeout(id),
+    };
+    Object.defineProperty(globalThis, 'window', { value: fastWindow, configurable: true });
+
+    try {
+      const hw = new MbotHardwareDriver(TEST_CAL);
+      let state = makeBotState(120, 160, 0);
+      let polls = 0;
+      const waited: Array<string | null> = [];
+
+      const summary = await executeBlockProgram({
+        blocks: [
+          { id: 'w1', kind: 'waitUntil', condition: 'brightRoom' },
+          { id: 'l1', kind: 'led', ledSide: 'both', colorHex: '#facc15' },
+        ],
+        startTrigger: 'loudSound',
+        runOnHardware: false,
+        hardware: hw,
+        simAudio: false,
+        getState: () => state,
+        updateState: (u) => {
+          state = u(state);
+        },
+        getArenaEnv: () => {
+          polls += 1;
+          return {
+            toyProps: [],
+            trackMode: 'none',
+            roomDark: polls < 4, // becomes bright on 4th poll
+            roomLoud: polls >= 2, // clap happens on 2nd poll
+          };
+        },
+        onHighlightBlock: () => {},
+        onWaitingForSensor: (c) => waited.push(c),
+        abortSignal: new AbortController().signal,
+      });
+
+      expect(summary.usedSensorCondition.has('loudSound')).toBe(true);
+      expect(summary.usedSensorCondition.has('brightRoom')).toBe(true);
+      expect(summary.ledColorsUsed.has('#facc15')).toBe(true);
+      expect(waited).toContain('loudSound');
+      expect(waited).toContain('brightRoom');
+      expect(waited[waited.length - 1]).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true });
+    }
+  });
 });

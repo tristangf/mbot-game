@@ -48,6 +48,7 @@ import type {
   SfxKind,
   SongKind,
   SpeedPreset,
+  StartTrigger,
   TurnDirection,
 } from '../types';
 import { VirtualArena } from './VirtualArena';
@@ -144,6 +145,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
   } | null>(null);
   const [saveName, setSaveName] = useState('');
   const [showSaveBox, setShowSaveBox] = useState(false);
+  const [startTrigger, setStartTrigger] = useState<StartTrigger>('runClick');
+  const [waitingForSensor, setWaitingForSensor] = useState<SensorCondition | null>(null);
 
   const collectibles = getMissionCollectibles(mission);
   const ghostPath = computeGhostPath(
@@ -390,6 +393,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     try {
       const summary = await executeBlockProgram({
         blocks,
+        startTrigger,
         runOnHardware: wantRealHardware,
         hardware,
         simAudio: calibration.simAudio,
@@ -402,6 +406,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         updateState: setBotState,
         getArenaEnv: () => envRef.current,
         onHighlightBlock: setActiveBlockId,
+        onWaitingForSensor: setWaitingForSensor,
         abortSignal: controller.signal,
       });
 
@@ -481,7 +486,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     if (block.kind === 'note' || block.kind === 'song' || block.kind === 'sfx')
       bgClass = 'bg-[#ffe9f0] border-[#f9a8c0]';
     if (block.kind === 'wait' || block.kind === 'repeat') bgClass = 'bg-[#fff4db] border-[#f8cc71]';
-    if (block.kind === 'driveUntil' || block.kind === 'ifSensor')
+    if (block.kind === 'driveUntil' || block.kind === 'waitUntil' || block.kind === 'ifSensor')
       bgClass = 'bg-[#e3faf3] border-[#7ad7ba]';
 
     return (
@@ -736,6 +741,29 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                       {n} times
                     </option>
                   ))}
+                </select>
+              </>
+            )}
+
+            {block.kind === 'waitUntil' && (
+              <>
+                <span>👂</span>
+                <span>Wait Until</span>
+                <select
+                  value={block.condition || 'loudSound'}
+                  onChange={(e) =>
+                    updateBlockById(block.id, {
+                      condition: e.target.value as SensorCondition,
+                    })
+                  }
+                  className="bg-white rounded-xl px-2 py-1 border border-[#7ad7ba] text-xs font-extrabold"
+                >
+                  <option value="loudSound">👏 Loud Sound / Clap!</option>
+                  <option value="quietRoom">🤫 Quiet Room</option>
+                  <option value="brightRoom">☀️ Torch / Bright Room</option>
+                  <option value="darkRoom">🌙 Room is Dark</option>
+                  <option value="obstacleNear">🧸 Friend Near (&lt; 20 cm)</option>
+                  <option value="onBlackLine">⬛ Black Tape Line</option>
                 </select>
               </>
             )}
@@ -1544,6 +1572,19 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   onClick={() =>
                     insertBlock({
                       id: makeBlockId(),
+                      kind: 'waitUntil',
+                      condition: 'loudSound',
+                    })
+                  }
+                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                >
+                  ➕ 👂 Wait Until Clap...
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    insertBlock({
+                      id: makeBlockId(),
                       kind: 'ifSensor',
                       condition: 'loudSound',
                       children: [],
@@ -1557,12 +1598,42 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             )}
           </div>
 
-          {/* Program Stack Header */}
+          {/* Program Stack Header — Choose Start Trigger (Run Click OR Start on Sensor!) */}
           <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-xl bg-[#7c68d8] text-white text-xs font-extrabold">
-                🚩 When Run Clicked
-              </span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <select
+                aria-label="Choose when program starts"
+                value={startTrigger}
+                onChange={(e) => setStartTrigger(e.target.value as StartTrigger)}
+                disabled={isRunning}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 cursor-pointer transition ${
+                  startTrigger === 'runClick'
+                    ? 'bg-[#7c68d8] border-[#6954c9] text-white'
+                    : 'bg-[#f43f5e] border-[#e11d48] text-white shadow-xs'
+                }`}
+              >
+                <option value="runClick" className="text-[#25304a] bg-white">
+                  🚩 When Run Clicked
+                </option>
+                <option value="loudSound" className="text-[#25304a] bg-white">
+                  👏 Start When Loud Clap!
+                </option>
+                <option value="brightRoom" className="text-[#25304a] bg-white">
+                  ☀️ Start When Torch / Bright!
+                </option>
+                <option value="darkRoom" className="text-[#25304a] bg-white">
+                  🌙 Start When Room is Dark!
+                </option>
+                <option value="obstacleNear" className="text-[#25304a] bg-white">
+                  👀 Start When Friend Near!
+                </option>
+                <option value="onBlackLine" className="text-[#25304a] bg-white">
+                  ⬛ Start On Black Tape!
+                </option>
+                <option value="quietRoom" className="text-[#25304a] bg-white">
+                  🤫 Start When Quiet Room
+                </option>
+              </select>
               {targetContainerId && (
                 <button
                   type="button"
@@ -1642,6 +1713,29 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             </div>
           )}
 
+          {/* Live Armed Sensor Waiting Banner */}
+          {waitingForSensor && (
+            <div className="rounded-2xl bg-[#fff1f2] border-2 border-[#fb7185] px-3.5 py-2.5 text-xs font-black text-[#be123c] flex items-center justify-between gap-2 animate-pulse">
+              <span>
+                👂 Armed &amp; Waiting for{' '}
+                {waitingForSensor === 'loudSound'
+                  ? '👏 Loud Clap!'
+                  : waitingForSensor === 'brightRoom'
+                    ? '☀️ Torch / Bright Light!'
+                    : waitingForSensor === 'darkRoom'
+                      ? '🌙 Dark Room!'
+                      : waitingForSensor === 'obstacleNear'
+                        ? '👀 Friend Near!'
+                        : waitingForSensor === 'onBlackLine'
+                          ? '⬛ Black Tape!'
+                          : '🤫 Quiet Room!'}
+              </span>
+              <span className="text-[11px] font-bold text-[#9f1239]">
+                Trigger the sensor (or tap Stop)
+              </span>
+            </div>
+          )}
+
           {/* Block Stack — flows naturally with single page scroll (no inner scroll trap!) */}
           <div className="flex flex-col gap-2 min-h-[210px] pb-3">
             {blocks.length === 0 ? (
@@ -1678,7 +1772,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   className="flex-1 min-w-[165px] py-3 px-4 rounded-2xl bg-[#7c68d8] hover:bg-[#6954c9] disabled:opacity-40 text-white font-black text-sm shadow-sm flex items-center justify-center gap-2 transition"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  Test on Screen
+                  {startTrigger === 'runClick' ? 'Test on Screen' : 'Arm & Wait on Screen'}
                 </button>
 
                 <button

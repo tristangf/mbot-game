@@ -10,6 +10,7 @@ import type {
   SfxKind,
   SongKind,
   SpeedPreset,
+  StartTrigger,
 } from '../types';
 import type { MbotHardwareDriver } from './mbotHardware';
 import { JUKEBOX_SONGS, NOTE_FREQUENCIES, playSimTone, SFX_SEQUENCES } from './soundAndSpeech';
@@ -138,6 +139,7 @@ function flattenBlocks(blocks: BlockItem[]): BlockItem[] {
 
 export interface RunProgramOptions {
   blocks: BlockItem[];
+  startTrigger?: StartTrigger;
   runOnHardware: boolean;
   hardware: MbotHardwareDriver;
   simAudio: boolean;
@@ -154,6 +156,7 @@ export interface RunProgramOptions {
     roomLoud?: boolean;
   };
   onHighlightBlock: (blockId: string | null) => void;
+  onWaitingForSensor?: (cond: SensorCondition | null) => void;
   abortSignal: AbortSignal;
 }
 
@@ -291,6 +294,7 @@ function checkCondition(
 export async function executeBlockProgram(opts: RunProgramOptions): Promise<MissionCheckSummary> {
   const {
     blocks,
+    startTrigger = 'runClick',
     runOnHardware,
     hardware,
     simAudio,
@@ -302,6 +306,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     updateState,
     getArenaEnv,
     onHighlightBlock,
+    onWaitingForSensor,
     abortSignal,
   } = opts;
 
@@ -564,6 +569,13 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
           await stepPhysics(pwm, pwm, 5.0, { cond, thresholdCm: threshold });
           break;
         }
+        case 'waitUntil': {
+          const cond = block.condition || 'loudSound';
+          const threshold = block.distanceThresholdCm ?? 20;
+          summary.usedSensorCondition.add(cond);
+          await waitForSensorCondition(cond, threshold);
+          break;
+        }
         case 'ifSensor': {
           const cond = block.condition || 'obstacleNear';
           const threshold = block.distanceThresholdCm ?? 20;
@@ -600,9 +612,50 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     }
   };
 
+  const waitForSensorCondition = async (cond: SensorCondition, thresholdCm: number) => {
+    onWaitingForSensor?.(cond);
+    try {
+      const maxTicks = 2000; // ~120s safety timeout
+      for (let i = 0; i < maxTicks; i++) {
+        if (abortSignal.aborted) throw new Error('ABORTED');
+        const env = getArenaEnv();
+        const cur = getState();
+        const virt = computeVirtualSensors(
+          cur.x,
+          cur.y,
+          cur.angleDeg,
+          env.toyProps,
+          env.trackMode,
+          env.roomDark,
+          Boolean(env.roomLoud)
+        );
+        const evalState: LiveBotState = useRealHw
+          ? cur
+          : {
+              ...cur,
+              ultrasonicCm: virt.ultrasonicCm,
+              lineValue: virt.lineValue,
+              lightLevel: virt.lightLevel,
+              soundLevel: virt.soundLevel,
+            };
+        if (checkCondition(cond, thresholdCm, evalState)) {
+          return;
+        }
+        await sleepAbortable(60, abortSignal);
+      }
+    } finally {
+      onWaitingForSensor?.(null);
+    }
+  };
+
   try {
+    if (startTrigger && startTrigger !== 'runClick') {
+      summary.usedSensorCondition.add(startTrigger);
+      await waitForSensorCondition(startTrigger, 20);
+    }
     await runList(blocks, 0);
   } finally {
+    onWaitingForSensor?.(null);
     onHighlightBlock(null);
     updateState((prev) => ({ ...prev, leftSpeed: 0, rightSpeed: 0, buzzerHz: 0 }));
     if (useRealHw) {

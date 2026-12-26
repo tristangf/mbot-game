@@ -92,6 +92,7 @@ export type BlockKind =
   | 'wait'
   | 'repeat'
   | 'driveUntil'
+  | 'waitUntil'
   | 'ifSensor';
 
 export type MoveDirection = 'forward' | 'backward';
@@ -124,6 +125,8 @@ export type SensorCondition =
   | 'brightRoom'
   | 'loudSound'
   | 'quietRoom';
+
+export type StartTrigger = 'runClick' | SensorCondition;
 
 export interface BlockItem {
   id: string;
