@@ -381,7 +381,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {/* Ultrasonic */}
               <div className="rounded-2xl bg-[#f3fbf9] border border-[#b9ebe0] p-3.5">
                 <div className="text-xs font-extrabold text-[#158062]">👀 Ultrasonic Eyes</div>
@@ -456,6 +456,29 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
                 </div>
                 <div className="text-[11px] font-bold text-[#6d7891] mt-1">
                   Top Button: {botState.buttonPressed ? '🟢 PRESSED!' : '⚪ Not pressed'}
+                </div>
+              </div>
+
+              {/* Sound Sensor */}
+              <div className="rounded-2xl bg-[#f5f3ff] border border-[#ddd6fe] p-3.5">
+                <div className="text-xs font-extrabold text-[#5b21b6]">
+                  {botState.soundLevel >= 360 ? '👏 Loud / Clap!' : '🎤 Sound Sensor'}
+                </div>
+                <div className="text-2xl font-black text-[#25304a] mt-1">
+                  {botState.soundLevel}
+                </div>
+                <div className="w-full h-2.5 bg-white rounded-full overflow-hidden mt-2 border border-[#ddd6fe]">
+                  <div
+                    className={`h-full transition-all ${
+                      botState.soundLevel >= 360 ? 'bg-[#f43f5e]' : 'bg-[#8b5cf6]'
+                    }`}
+                    style={{
+                      width: `${Math.min(100, (botState.soundLevel / 1023) * 100)}%`,
+                    }}
+                  />
+                </div>
+                <div className="text-[11px] font-bold text-[#6d7891] mt-1">
+                  {botState.soundLevel >= 360 ? '🔊 Clap detected!' : '🤫 Quiet room'}
                 </div>
               </div>
             </div>

@@ -510,6 +510,15 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
             <span className="px-2 py-0.5 rounded-full bg-[#fff6db] text-[#9c6500]">
               💡 Light: {botState.lightLevel < 380 ? 'Dark' : 'Bright'} ({botState.lightLevel})
             </span>
+            <span
+              className={`px-2 py-0.5 rounded-full ${
+                botState.soundLevel >= 360
+                  ? 'bg-[#ffe4ea] text-[#be123c]'
+                  : 'bg-[#ede9fe] text-[#5b21b6]'
+              }`}
+            >
+              🎤 Sound: {botState.soundLevel >= 360 ? 'Loud!' : 'Quiet'} ({botState.soundLevel})
+            </span>
           </div>
           <span className="text-[11px] text-[#6d7891]">
             {isConnectedHardware ? '🟢 Live mBot Sensors' : '🟣 Virtual Sensors'}
