@@ -25,8 +25,8 @@ const BASE_CAL: MbotCalibration = {
 };
 
 describe('Sensor Wiring Presets & Port Conflict Detection', () => {
-  it('defines 5 conflict-free mBot sensor presets with instructions', () => {
-    expect(SENSOR_CONFIG_PRESETS).toHaveLength(5);
+  it('defines 6 conflict-free mBot sensor presets with instructions', () => {
+    expect(SENSOR_CONFIG_PRESETS).toHaveLength(6);
     for (const preset of SENSOR_CONFIG_PRESETS) {
       expect(preset.steps.length).toBeGreaterThanOrEqual(4);
       expect(preset.partsNeeded.length).toBeGreaterThanOrEqual(2);

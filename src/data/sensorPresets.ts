@@ -81,6 +81,37 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
     },
   },
   {
+    id: 'side-by-side',
+    name: 'Side-by-Side Light & Sound',
+    badge: '1 Left + 1 Right',
+    icon: '⚖️',
+    bestFor: 'Light Sensor on Left (Port 1) + Sound Sensor on Right (Port 4), keeping Ultrasonic & Line Follower!',
+    description:
+      'Mounts the External Me Light Sensor on one side of mBot (Port 1) and the Me Sound Sensor on the opposite side (Port 4) while keeping all standard sensors plugged in!',
+    partsNeeded: [
+      '1× External Me Light Sensor (Left side → Port 1)',
+      '1× Me Sound Sensor (Right side → Port 4)',
+      'Me Ultrasonic Sensor (Port 3) + Me Line Follower (Port 2)',
+      '2× extra RJ25 cables (uses built-in onboard RGB LEDs)',
+    ],
+    steps: [
+      'Switch mBot power OFF first.',
+      'Mount the External Me Light Sensor on the LEFT side of mBot and plug it into Port 1.',
+      'Keep the Me Line Follower plugged into Port 2.',
+      'Keep the Me Ultrasonic Sensor plugged into Port 3.',
+      'Mount the Me Sound Sensor on the RIGHT side of mBot and plug it into Port 4.',
+      'Click "Apply This Configuration" — mBot uses its built-in 2× RGB LEDs and reads Light from Port 1 + Sound from Port 4!',
+    ],
+    ports: {
+      ultrasonicPort: 3,
+      linePort: 2,
+      lightPort: 1,
+      lightRightPort: 0,
+      soundPort: 4,
+      extLedPort: 0,
+    },
+  },
+  {
     id: 'light-chaser',
     name: 'Dual-Light Torch Chaser!',
     badge: 'Add-On Build #1',
