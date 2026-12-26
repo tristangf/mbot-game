@@ -117,6 +117,7 @@ export function App() {
     ultrasonicCm: 65,
     lineValue: 3,
     lightLevel: 800,
+    soundLevel: 75,
     buttonPressed: false,
     x: 120,
     y: 160,
@@ -137,6 +138,7 @@ export function App() {
             ultrasonicCm: snap.ultrasonicCm ?? prev.ultrasonicCm,
             lineValue: snap.lineValue ?? prev.lineValue,
             lightLevel: snap.lightLevel ?? prev.lightLevel,
+            soundLevel: snap.soundLevel ?? prev.soundLevel,
             buttonPressed: snap.buttonPressed ?? prev.buttonPressed,
           }));
         },

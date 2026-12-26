@@ -127,6 +127,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     () => mission?.arenaSetup.showBlackTrack || 'none'
   );
   const [roomDark, setRoomDark] = useState<boolean>(() => Boolean(mission?.arenaSetup.roomDark));
+  const [roomLoud, setRoomLoud] = useState<boolean>(() => Boolean(mission?.arenaSetup.roomLoud));
 
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -179,15 +180,15 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
 
   const abortRef = useRef<AbortController | null>(null);
   const botStateRef = useRef(botState);
-  const envRef = useRef({ toyProps, trackMode, roomDark });
+  const envRef = useRef({ toyProps, trackMode, roomDark, roomLoud });
 
   useEffect(() => {
     botStateRef.current = botState;
   }, [botState]);
 
   useEffect(() => {
-    envRef.current = { toyProps, trackMode, roomDark };
-  }, [toyProps, trackMode, roomDark]);
+    envRef.current = { toyProps, trackMode, roomDark, roomLoud };
+  }, [toyProps, trackMode, roomDark, roomLoud]);
 
   const resetArenaPose = (customMission = mission) => {
     const startX = customMission?.arenaSetup.startX ?? 120;
@@ -198,8 +199,9 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
       : toyProps;
     const nextTrack = customMission?.arenaSetup.showBlackTrack || 'none';
     const nextDark = Boolean(customMission?.arenaSetup.roomDark);
+    const nextLoud = Boolean(customMission?.arenaSetup.roomLoud);
 
-    const virt = computeVirtualSensors(startX, startY, startAngle, nextProps, nextTrack, nextDark);
+    const virt = computeVirtualSensors(startX, startY, startAngle, nextProps, nextTrack, nextDark, nextLoud);
     setBotState((prev) => ({
       ...prev,
       x: startX,
@@ -214,6 +216,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
       ultrasonicCm: connectionMode !== 'disconnected' ? prev.ultrasonicCm : virt.ultrasonicCm,
       lineValue: connectionMode !== 'disconnected' ? prev.lineValue : virt.lineValue,
       lightLevel: connectionMode !== 'disconnected' ? prev.lightLevel : virt.lightLevel,
+      soundLevel: connectionMode !== 'disconnected' ? prev.soundLevel : virt.soundLevel,
     }));
   };
 
@@ -226,7 +229,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Keep virtual sensors live whenever Ilse drags toy props or flips Day/Night
+  // Keep virtual sensors live whenever Ilse drags toy props or flips Day/Night/Clap
   useEffect(() => {
     if (isRunning || connectionMode !== 'disconnected') return;
     setBotState((prev) => {
@@ -236,16 +239,18 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         prev.angleDeg,
         toyProps,
         trackMode,
-        roomDark
+        roomDark,
+        roomLoud
       );
       return {
         ...prev,
         ultrasonicCm: virt.ultrasonicCm,
         lineValue: virt.lineValue,
         lightLevel: virt.lightLevel,
+        soundLevel: virt.soundLevel,
       };
     });
-  }, [toyProps, trackMode, roomDark, isRunning, connectionMode, setBotState]);
+  }, [toyProps, trackMode, roomDark, roomLoud, isRunning, connectionMode, setBotState]);
 
   const hostFriend = mission ? TOY_FRIENDS[mission.host] : TOY_FRIENDS.octy;
 
@@ -788,6 +793,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   <option value="pathClear">🛣️ Path is Clear (&gt; cm)</option>
                   <option value="darkRoom">🌙 Room is Dark</option>
                   <option value="brightRoom">☀️ Room is Bright</option>
+                  <option value="loudSound">👏 Loud Sound / Clap</option>
+                  <option value="quietRoom">🤫 Room is Quiet</option>
                   <option value="onBlackLine">⬛ Touching Black Tape</option>
                 </select>
                 {(block.condition === 'obstacleNear' || block.condition === 'pathClear') && (
@@ -1532,6 +1539,20 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                 >
                   ➕ 🌙 If Room is Dark...
                 </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    insertBlock({
+                      id: makeBlockId(),
+                      kind: 'ifSensor',
+                      condition: 'loudSound',
+                      children: [],
+                    })
+                  }
+                  className="px-3 py-2 rounded-xl bg-[#ffe9f0] border-2 border-[#f9a8c0] text-xs font-extrabold hover:scale-[1.02] transition"
+                >
+                  ➕ 👏 If Loud Clap...
+                </button>
               </>
             )}
           </div>
@@ -1700,6 +1721,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
             onChangeTrackMode={setTrackMode}
             roomDark={roomDark}
             onToggleRoomDark={() => setRoomDark((d) => !d)}
+            roomLoud={roomLoud}
+            onToggleRoomLoud={() => setRoomLoud((l) => !l)}
             onResetArena={() => {
               setCollectedIds([]);
               resetArenaPose();

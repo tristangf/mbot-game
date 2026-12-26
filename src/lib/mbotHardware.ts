@@ -41,11 +41,13 @@ const IDX_VERSION = 0x10;
 const IDX_ULTRASONIC = 0x11;
 const IDX_LINE = 0x12;
 const IDX_LIGHT = 0x13;
+const IDX_SOUND = 0x14;
 const IDX_BUTTON_PUSH = 0x80;
 
 const DEV_VERSION = 0;
 const DEV_ULTRASONIC = 1;
 const DEV_LIGHT = 3;
+const DEV_SOUND = 7;
 const DEV_RGBLED = 8;
 const DEV_MOTOR = 10;
 const DEV_LINEFOLLOWER = 17;
@@ -74,6 +76,7 @@ export interface SensorSnapshot {
   ultrasonicCm?: number;
   lineValue?: number;
   lightLevel?: number;
+  soundLevel?: number;
   buttonPressed?: boolean;
 }
 
@@ -459,6 +462,10 @@ export class MbotHardwareDriver {
             this.onSensorCallback?.({
               lightLevel: Math.max(0, Math.min(1023, Math.round(value))),
             });
+          } else if (idx === IDX_SOUND) {
+            this.onSensorCallback?.({
+              soundLevel: Math.max(0, Math.min(1023, Math.round(value))),
+            });
           }
         }
       } else {
@@ -505,13 +512,15 @@ export class MbotHardwareDriver {
     this.pollTimer = window.setInterval(() => {
       if (this.mode === 'disconnected') return;
       const cal = this.calibration;
-      const step = this.pollStep++ % 3;
+      const step = this.pollStep++ % 4;
       if (step === 0) {
         void this.requestSensor(IDX_ULTRASONIC, DEV_ULTRASONIC, cal.ultrasonicPort);
       } else if (step === 1) {
         void this.requestSensor(IDX_LINE, DEV_LINEFOLLOWER, cal.linePort);
-      } else {
+      } else if (step === 2) {
         void this.requestSensor(IDX_LIGHT, DEV_LIGHT, cal.lightPort);
+      } else {
+        void this.requestSensor(IDX_SOUND, DEV_SOUND, cal.soundPort ?? 4);
       }
     }, intervalMs);
   }
@@ -554,10 +563,10 @@ export class MbotHardwareDriver {
     );
   }
 
-  public setLeds(side: 'both' | 'left' | 'right', color: RgbColor): Promise<void> {
+  public async setLeds(side: 'both' | 'left' | 'right', color: RgbColor): Promise<void> {
     // On mCore (PORT_7, SLOT_2), idx 0 = both, idx 2 = left LED, idx 1 = right LED
     const idx = side === 'both' ? 0 : side === 'left' ? 2 : 1;
-    return this.enqueuePacket(
+    await this.enqueuePacket(
       new Uint8Array([
         0xff,
         0x55,
@@ -573,6 +582,26 @@ export class MbotHardwareDriver {
         color.b & 0xff,
       ])
     );
+    // Optional Light & Sound Add-on Me RGB LED module (4 LEDs on Port 1..4)
+    const extPort = this.calibration.extLedPort || 0;
+    if (extPort >= 1 && extPort <= 4) {
+      await this.enqueuePacket(
+        new Uint8Array([
+          0xff,
+          0x55,
+          0x09,
+          0x00,
+          ACT_RUN,
+          DEV_RGBLED,
+          extPort & 0xff,
+          0x02,
+          0x00,
+          color.r & 0xff,
+          color.g & 0xff,
+          color.b & 0xff,
+        ])
+      );
+    }
   }
 
   public playTone(hz: number, durationMs: number): Promise<void> {

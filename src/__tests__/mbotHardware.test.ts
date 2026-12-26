@@ -110,4 +110,42 @@ describe('MbotHardwareDriver Makeblock FF 55 Protocol', () => {
     await driver.disconnect();
     expect(brownouts).toBe(1);
   });
+
+  it('mirrors LEDs to external Add-On RGB port and parses Me Sound Sensor floats', async () => {
+    const sent: Uint8Array[] = [];
+    const snapshots: Array<{ soundLevel?: number }> = [];
+    const driver = new MbotHardwareDriver(
+      { ...BASE_CAL, soundPort: 4, extLedPort: 1 },
+      (snap) => snapshots.push(snap)
+    );
+
+    const internal = driver as unknown as {
+      mode: string;
+      bleTxChar: {
+        properties: { write: boolean; writeWithoutResponse: boolean; notify: boolean };
+        writeValueWithoutResponse: (p: Uint8Array) => Promise<void>;
+      };
+      handleIncomingBytes: (b: Uint8Array) => void;
+    };
+    internal.mode = 'bluetooth';
+    internal.bleTxChar = {
+      properties: { write: true, writeWithoutResponse: true, notify: false },
+      writeValueWithoutResponse: async (pkt: Uint8Array) => {
+        sent.push(new Uint8Array(pkt));
+      },
+    };
+
+    await driver.setLeds('both', { r: 255, g: 120, b: 0 });
+    expect(sent).toHaveLength(2);
+    // Onboard LEDs (port 7, slot 2, idx 0)
+    expect([...sent[0]]).toEqual([0xff, 0x55, 0x09, 0x00, 0x02, 0x08, 0x07, 0x02, 0x00, 255, 120, 0]);
+    // External Add-On RGB LED module (port 1, slot 2, idx 0)
+    expect([...sent[1]]).toEqual([0xff, 0x55, 0x09, 0x00, 0x02, 0x08, 0x01, 0x02, 0x00, 255, 120, 0]);
+
+    // Sound sensor frame: IDX_SOUND = 0x14, float 512.0 (0x00 0x00 0x00 0x44 LE)
+    const soundHex = 'ff551402000000440d0a';
+    const bytes = new Uint8Array(soundHex.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
+    internal.handleIncomingBytes(bytes);
+    expect(snapshots).toEqual([{ soundLevel: 512 }]);
+  });
 });

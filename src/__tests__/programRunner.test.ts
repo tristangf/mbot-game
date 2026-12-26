@@ -34,6 +34,7 @@ function makeBotState(x = 120, y = 160, angleDeg = 0): LiveBotState {
     ultrasonicCm: 80,
     lineValue: 3,
     lightLevel: 820,
+    soundLevel: 75,
     buttonPressed: false,
     x,
     y,
@@ -50,13 +51,15 @@ describe('Virtual Sensors & Ghost Path', () => {
     expect(behind.ultrasonicCm).toBeGreaterThan(25);
   });
 
-  it('detects black tape lineEdge and dark vs bright room light levels', () => {
-    const onTape = computeVirtualSensors(286, 160, 0, [], 'lineEdge', true);
-    const offTape = computeVirtualSensors(100, 160, 0, [], 'lineEdge', false);
+  it('detects black tape lineEdge, dark vs bright light levels, and loud vs quiet sound levels', () => {
+    const onTape = computeVirtualSensors(286, 160, 0, [], 'lineEdge', true, true);
+    const offTape = computeVirtualSensors(100, 160, 0, [], 'lineEdge', false, false);
     expect(onTape.lineValue).toBe(0);
     expect(onTape.lightLevel).toBeLessThan(300);
+    expect(onTape.soundLevel).toBeGreaterThanOrEqual(360);
     expect(offTape.lineValue).toBe(3);
     expect(offTape.lightLevel).toBeGreaterThan(700);
+    expect(offTape.soundLevel).toBeLessThan(360);
   });
 
   it('computes a closed square ghost path for a Repeat 4 loop', () => {
@@ -165,6 +168,68 @@ describe('Block Program Runner & 3-Star Mastery', () => {
 
       expect(summary.stoppedNearToy).toBe(true);
       expect(state.x).toBeLessThan(220);
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true });
+    }
+  });
+
+  it('runs loudSound branch when roomLoud is true and quietRoom branch when false', async () => {
+    const origSetTimeout = globalThis.setTimeout;
+    const fastWindow = {
+      setTimeout: (fn: () => void) => origSetTimeout(fn, 0),
+      clearTimeout: (id: number) => globalThis.clearTimeout(id),
+    };
+    Object.defineProperty(globalThis, 'window', { value: fastWindow, configurable: true });
+
+    try {
+      const hw = new MbotHardwareDriver(TEST_CAL);
+      let state = makeBotState(120, 160, 0);
+      const blocks: BlockItem[] = [
+        {
+          id: 'if-loud',
+          kind: 'ifSensor',
+          condition: 'loudSound',
+          children: [{ id: 'l-red', kind: 'led', ledSide: 'both', colorHex: '#ef4444' }],
+        },
+        {
+          id: 'if-quiet',
+          kind: 'ifSensor',
+          condition: 'quietRoom',
+          children: [{ id: 'l-green', kind: 'led', ledSide: 'both', colorHex: '#22c55e' }],
+        },
+      ];
+
+      const loudSummary = await executeBlockProgram({
+        blocks,
+        runOnHardware: false,
+        hardware: hw,
+        simAudio: false,
+        getState: () => state,
+        updateState: (u) => {
+          state = u(state);
+        },
+        getArenaEnv: () => ({ toyProps: [], trackMode: 'none', roomDark: false, roomLoud: true }),
+        onHighlightBlock: () => {},
+        abortSignal: new AbortController().signal,
+      });
+      expect(loudSummary.ledColorsUsed.has('#ef4444')).toBe(true);
+      expect(loudSummary.ledColorsUsed.has('#22c55e')).toBe(false);
+
+      const quietSummary = await executeBlockProgram({
+        blocks,
+        runOnHardware: false,
+        hardware: hw,
+        simAudio: false,
+        getState: () => state,
+        updateState: (u) => {
+          state = u(state);
+        },
+        getArenaEnv: () => ({ toyProps: [], trackMode: 'none', roomDark: false, roomLoud: false }),
+        onHighlightBlock: () => {},
+        abortSignal: new AbortController().signal,
+      });
+      expect(quietSummary.ledColorsUsed.has('#ef4444')).toBe(false);
+      expect(quietSummary.ledColorsUsed.has('#22c55e')).toBe(true);
     } finally {
       Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true });
     }

@@ -122,6 +122,15 @@ export const WORLDS: WorldDef[] = [
     badgeColor: '#fde68a',
     conceptTag: 'Creative Mastery',
   },
+  {
+    id: 7,
+    title: 'Light & Sound Add-On Lab',
+    subtitle: 'Clap-on desk lamps, cheeky scorpions, torch-chasers & noise guardians!',
+    icon: '💡',
+    host: 'chicky',
+    badgeColor: '#c4b5fd',
+    conceptTag: 'Light & Sound Add-On Pack',
+  },
 ];
 
 let uidCounter = 100;
@@ -1742,6 +1751,245 @@ export const MISSIONS: Mission[] = [
       };
     },
   },
+
+  // =========================================================================
+  // WORLD 7: LIGHT & SOUND ADD-ON LAB (5 Missions)
+  // =========================================================================
+  {
+    id: 'w7-m1',
+    worldId: 7,
+    order: 1,
+    title: 'Clap-On Magic Desk Lamp!',
+    host: 'chicky',
+    starsReward: 15,
+    story:
+      'Chicky plugged the Makeblock Sound Sensor into mBot to build a Magical Clap-On Desk Lamp! When you clap your hands in the dark Clubhouse, mBot lights up bright and plays a sparkly chime!',
+    goalText:
+      'Use "If Loud Sound / Clap" to turn on mBot’s glowing LEDs and play a chime or note!',
+    floorTip:
+      'Plug your Me Sound Sensor into Port 4 (and optional 4-LED strip into Port 1 in Parent Corner). Clap near the microphone to light up your desk lamp!',
+    hint: 'Add Sensors → If Loud Sound / Clap, then drag a Glowing Light block and a Music Note or Sound Effect inside it! Toggle 👏 Clap! on the rug to test!',
+    arenaSetup: {
+      startX: 150,
+      startY: 160,
+      startAngleDeg: 0,
+      roomDark: true,
+      roomLoud: true,
+      toyProps: [{ id: 'chicky', x: 265, y: 155 }],
+    },
+    starterBlocks: [
+      {
+        id: 'w7m1-if',
+        kind: 'ifSensor',
+        condition: 'loudSound',
+        children: [
+          { id: 'w7m1-led', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const hasClap = s.usedSensorCondition.has('loudSound');
+      const hasLight = s.ledColorsUsed.size >= 1;
+      const hasSound = s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1;
+      const passed = hasClap && hasLight && hasSound;
+      return {
+        passed,
+        feedback: passed
+          ? '👏✨ Clap-on magic! Chicky’s desk lamp is glowing warm and bright!'
+          : 'Make sure "If Loud Sound / Clap" turns on an LED light AND plays a happy note or sound effect!',
+      };
+    },
+  },
+  {
+    id: 'w7-m2',
+    worldId: 7,
+    order: 2,
+    title: "Enid's Cheeky Clap-Scorpion!",
+    host: 'enid',
+    starsReward: 20,
+    story:
+      'Enid built the famous Makeblock Scorpion Robot with the Light & Sound Add-On Pack! Whenever someone claps loudly nearby, the Cheeky Scorpion flashes its glowing eyes, dashes or spins around, and lets out a playful beep!',
+    goalText:
+      'Use "If Loud Sound / Clap" to flash a bright LED colour AND make mBot move or spin!',
+    floorTip:
+      'Set your real mBot on the floor with the Sound Sensor in Port 4, press Run on Real mBot, and clap to wake up the Cheeky Scorpion!',
+    hint: 'Put an LED Light block + a Move or Turn/Spin block inside "If Loud Sound / Clap" (try wrapping it in Repeat 3 so it keeps listening!).',
+    arenaSetup: {
+      startX: 120,
+      startY: 160,
+      startAngleDeg: 0,
+      roomLoud: true,
+      toyProps: [{ id: 'enid', x: 280, y: 165 }],
+    },
+    starterBlocks: [
+      {
+        id: 'w7m2-rep',
+        kind: 'repeat',
+        repeatCount: 2,
+        children: [
+          {
+            id: 'w7m2-if',
+            kind: 'ifSensor',
+            condition: 'loudSound',
+            children: [
+              { id: 'w7m2-led', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+            ],
+          },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const hasClap = s.usedSensorCondition.has('loudSound');
+      const hasMove = s.distanceTravelledCm >= 12 || s.totalTurnDegrees >= 45;
+      const hasLight = s.ledColorsUsed.size >= 1;
+      const passed = hasClap && hasMove && hasLight;
+      return {
+        passed,
+        feedback: passed
+          ? '🦂⚡ Snap-snap! Enid’s Cheeky Clap-Scorpion leapt into action!'
+          : 'Put a glowing LED AND a Drive or Spin block inside "If Loud Sound / Clap" so the scorpion reacts when you clap!',
+      };
+    },
+  },
+  {
+    id: 'w7-m3',
+    worldId: 7,
+    order: 3,
+    title: 'Torch-Chasing Firefly Bot!',
+    host: 'octy',
+    starsReward: 20,
+    story:
+      'Octy loves the Light-Chasing Robot from the Add-On Pack! When you shine a torch (flashlight) at mBot’s Light Sensor, mBot lights up like a firefly and zooms forward to chase the beam!',
+    goalText:
+      'Put "If Room is Bright" inside a Repeat loop (2+ times) so mBot glows and drives forward toward the torchlight!',
+    floorTip:
+      'Dim the room lights and shine a torch or phone flashlight in front of mBot’s Light Sensor (Onboard Port 6 or Add-on Port 1–4 in Parent Corner)!',
+    hint: 'Add Repeat 3 → inside it add "If Room is Bright" → inside that add a Glowing Light + Drive Forward!',
+    arenaSetup: {
+      startX: 95,
+      startY: 160,
+      startAngleDeg: 0,
+      roomDark: false,
+      toyProps: [{ id: 'octy', x: 295, y: 160 }],
+    },
+    starterBlocks: [
+      {
+        id: 'w7m3-rep',
+        kind: 'repeat',
+        repeatCount: 3,
+        children: [
+          {
+            id: 'w7m3-if',
+            kind: 'ifSensor',
+            condition: 'brightRoom',
+            children: [
+              { id: 'w7m3-led', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+            ],
+          },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const hasBright = s.usedSensorCondition.has('brightRoom');
+      const hasLoop = s.maxRepeatCount >= 2;
+      const hasDrive = s.distanceTravelledCm >= 20;
+      const hasLight = s.ledColorsUsed.size >= 1;
+      const passed = hasBright && hasLoop && hasDrive && hasLight;
+      return {
+        passed,
+        feedback: passed
+          ? '🔦✨ Zoom! Octy’s Firefly Bot chased the torch beam right across the Clubhouse!'
+          : 'Put a Drive Forward block AND a glowing LED inside "If Room is Bright" inside a Repeat loop (2+ times)!',
+      };
+    },
+  },
+  {
+    id: 'w7-m4',
+    worldId: 7,
+    order: 4,
+    title: 'Shhh! Library Noise Guardian',
+    host: 'lamby',
+    starsReward: 20,
+    story:
+      'Lamby is reading a storybook in the Clubhouse Library! Code mBot to be a smart Noise Guardian: when it hears a Loud Clap, flash Fire Red (and a gentle beep); when the room is Quiet, glow peaceful Emerald Green!',
+    goalText:
+      'Use BOTH "If Loud Sound / Clap" AND "If Quiet Room" with 2 different LED colours!',
+    floorTip:
+      'Test both sides on the rug with the 👏 Clap! / 🤫 Quiet toggle, then try whispering vs clapping near your real Sound Sensor!',
+    hint: 'Add one "If Loud Sound / Clap" block with Fire Red LED, and a second "If Quiet Room" block with Emerald Green LED!',
+    arenaSetup: {
+      startX: 145,
+      startY: 160,
+      startAngleDeg: 0,
+      roomLoud: true,
+      toyProps: [{ id: 'lamby', x: 270, y: 160 }],
+    },
+    starterBlocks: [
+      {
+        id: 'w7m4-if1',
+        kind: 'ifSensor',
+        condition: 'loudSound',
+        children: [
+          { id: 'w7m4-l1', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+          { id: 'w7m4-n1', kind: 'note', noteName: 'A4', beats: 0.5 },
+        ],
+      },
+    ],
+    evaluate: (s) => {
+      const hasLoud = s.usedSensorCondition.has('loudSound');
+      const hasQuiet = s.usedSensorCondition.has('quietRoom');
+      const hasTwoColors = s.ledColorsUsed.size >= 2;
+      const passed = hasLoud && hasQuiet && hasTwoColors;
+      return {
+        passed,
+        feedback: passed
+          ? '🤫📚 Lamby whispers: Thank you, Ilse! The best Library Noise Guardian ever!'
+          : 'Add BOTH "If Loud Sound / Clap" and "If Quiet Room", each lighting up a different LED colour!',
+      };
+    },
+  },
+  {
+    id: 'w7-m5',
+    worldId: 7,
+    order: 5,
+    title: 'Grand Light & Sound Disco Finale!',
+    host: 'chicky',
+    starsReward: 25,
+    story:
+      'It’s time for the ultimate Light & Sound Add-On Pack party! Combine BOTH your Sound Sensor AND your Light Sensor inside a Repeat loop so mBot throws a rainbow-flashing, music-playing, spinning disco show!',
+    goalText:
+      'Combine a Repeat loop + a Sound sensor + a Light sensor + 2 LED colours + Music/SFX + a Move or Spin!',
+    floorTip:
+      'Turn down the lights, clap along to the beat, and watch your real mBot + Add-On RGB LEDs light up the whole room!',
+    hint: 'Inside Repeat 2+, put one "If Loud Sound / Clap" (or Quiet) block AND one "If Room is Dark" (or Bright) block, with 2 LED colours, a Note/Song/SFX, and a Spin or Move!',
+    arenaSetup: {
+      startX: 160,
+      startY: 160,
+      startAngleDeg: 0,
+      roomDark: true,
+      roomLoud: true,
+      toyProps: [
+        { id: 'chicky', x: 290, y: 110 },
+        { id: 'octy', x: 290, y: 215 },
+      ],
+    },
+    starterBlocks: [],
+    evaluate: (s) => {
+      const okLoop = s.maxRepeatCount >= 2;
+      const okSoundSensor = s.usedSensorCondition.has('loudSound') || s.usedSensorCondition.has('quietRoom');
+      const okLightSensor = s.usedSensorCondition.has('darkRoom') || s.usedSensorCondition.has('brightRoom');
+      const okColors = s.ledColorsUsed.size >= 2;
+      const okAudio = s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1;
+      const okMotion = s.distanceTravelledCm > 10 || s.totalTurnDegrees > 45;
+      const passed = okLoop && okSoundSensor && okLightSensor && okColors && okAudio && okMotion;
+      return {
+        passed,
+        feedback: passed
+          ? '💡🎉 LIGHT & SOUND WIZARD ILSE! Your Add-On Pack disco show blew the whole Clubhouse away!'
+          : 'Combine all 6 party powers: Repeat loop + Sound sensor + Light sensor + 2 LED colours + Music/SFX + Move or Spin!',
+      };
+    },
+  },
 ];
 
 export const STICKER_BADGES: StickerBadge[] = [
@@ -1860,11 +2108,23 @@ export const STICKER_BADGES: StickerBadge[] = [
     unlockCheck: (p) => p.stars >= 300,
   },
   {
+    id: 'light-sound-wizard',
+    name: 'Light & Sound Wizard',
+    icon: '💡',
+    friend: 'chicky',
+    description: 'Finish all 5 missions in the Light & Sound Add-On Lab',
+    quote: 'Chicky cheers: Clap lamps, scorpions, and torch-chasers mastered! 💡',
+    unlockCheck: (p) =>
+      ['w7-m1', 'w7-m2', 'w7-m3', 'w7-m4', 'w7-m5'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
+  },
+  {
     id: 'grand-champion',
     name: 'Grand Robotics Legend',
     icon: '👑',
     friend: 'octy',
-    description: 'Complete all 30 Clubhouse Robotics & Music Missions',
+    description: 'Complete all 35 Clubhouse Robotics & Music Missions',
     quote: 'All four friends cheer: Hail Commander Ilse, Grand Robotics Legend! 👑',
     unlockCheck: (p) => p.completedMissionIds.length >= MISSIONS.length,
   },
@@ -1925,7 +2185,7 @@ export function getMissionCollectibles(mission: Mission | null) {
       { id: `${mission.id}-c2`, x: 255, y: 160, icon: '🧁', label: 'Treat' },
     ];
   }
-  if (mission.worldId === 6) {
+  if (mission.worldId === 6 || mission.worldId === 7) {
     return [
       { id: `${mission.id}-c1`, x: 210, y: 145, icon: '🎵', label: 'Music Star' },
       { id: `${mission.id}-c2`, x: 265, y: 200, icon: '🌟', label: 'Concert Star' },
@@ -2216,6 +2476,51 @@ export const FLOOR_GAMES: FloorGameCard[] = [
       { id: 'fg-tx-4', kind: 'turn', turnDir: 'left', speed: 'normal', seconds: 1 },
       { id: 'fg-tx-5', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
       { id: 'fg-tx-6', kind: 'song', song: 'twinkle' },
+    ],
+  },
+  {
+    id: 'fg-clap-lamp-torch',
+    title: 'Clap-Lamp & Torch-Chaser Showdown!',
+    icon: '🔦',
+    host: 'chicky',
+    starsReward: 20,
+    itemsNeeded: [
+      'Makeblock Light & Sound Add-On Pack (Sound Sensor in Port 4 + optional 4-LED strip)',
+      'A torch (flashlight) & a dimly lit living-room carpet',
+    ],
+    steps: [
+      'Plug the Sound Sensor into Port 4 (and optional 4-LED strip into Port 1 in Parent Corner).',
+      'Load the starter code in Free Lab and press Run on Real mBot!',
+      'Clap your hands to make mBot flash and spin like a Cheeky Scorpion, then shine a torch at mBot to guide it across the rug!',
+    ],
+    codingIdea: 'Repeat 6 → [ If Loud Clap → Fire Red + Spin + Chime | If Room Bright → Sunny Gold + Drive Forward ]',
+    starterBlocks: [
+      {
+        id: 'fg-ls-rep',
+        kind: 'repeat',
+        repeatCount: 6,
+        children: [
+          {
+            id: 'fg-ls-clap',
+            kind: 'ifSensor',
+            condition: 'loudSound',
+            children: [
+              { id: 'fg-ls-l1', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+              { id: 'fg-ls-t1', kind: 'turn', turnDir: 'spin', speed: 'normal', seconds: 0.6 },
+              { id: 'fg-ls-s1', kind: 'sfx', sfx: 'happyChirp' },
+            ],
+          },
+          {
+            id: 'fg-ls-torch',
+            kind: 'ifSensor',
+            condition: 'brightRoom',
+            children: [
+              { id: 'fg-ls-l2', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+              { id: 'fg-ls-m1', kind: 'move', moveDir: 'forward', speed: 'gentle', seconds: 0.6 },
+            ],
+          },
+        ],
+      },
     ],
   },
 ];

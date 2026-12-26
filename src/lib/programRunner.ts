@@ -53,8 +53,9 @@ export function computeVirtualSensors(
   angleDeg: number,
   toyProps: ArenaToyProp[],
   trackMode: 'none' | 'lineEdge' | 'ovalTrack',
-  roomDark: boolean
-): { ultrasonicCm: number; lineValue: number; lightLevel: number } {
+  roomDark: boolean,
+  roomLoud = false
+): { ultrasonicCm: number; lineValue: number; lightLevel: number; soundLevel: number } {
   const rad = (angleDeg * Math.PI) / 180;
   const dx = Math.cos(rad);
   const dy = Math.sin(rad);
@@ -119,8 +120,9 @@ export function computeVirtualSensors(
   // Makeblock MeLineFollower: 0 = both black, 1 = left black/right white, 2 = left white/right black, 3 = both white
   const lineValue = (leftBlack ? 0 : 2) + (rightBlack ? 0 : 1);
   const lightLevel = roomDark ? 140 : 820;
+  const soundLevel = roomLoud ? 740 : 75;
 
-  return { ultrasonicCm, lineValue, lightLevel };
+  return { ultrasonicCm, lineValue, lightLevel, soundLevel };
 }
 
 function flattenBlocks(blocks: BlockItem[]): BlockItem[] {
@@ -149,6 +151,7 @@ export interface RunProgramOptions {
     toyProps: ArenaToyProp[];
     trackMode: 'none' | 'lineEdge' | 'ovalTrack';
     roomDark: boolean;
+    roomLoud?: boolean;
   };
   onHighlightBlock: (blockId: string | null) => void;
   abortSignal: AbortSignal;
@@ -278,6 +281,10 @@ function checkCondition(
       return state.lightLevel < 380;
     case 'brightRoom':
       return state.lightLevel >= 380;
+    case 'loudSound':
+      return state.soundLevel >= 360;
+    case 'quietRoom':
+      return state.soundLevel < 360;
   }
 }
 
@@ -403,7 +410,8 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
           nextAngle,
           env.toyProps,
           env.trackMode,
-          env.roomDark
+          env.roomDark,
+          Boolean(env.roomLoud)
         );
 
         return {
@@ -415,6 +423,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
           ultrasonicCm: useRealHw ? prev.ultrasonicCm : virt.ultrasonicCm,
           lineValue: useRealHw ? prev.lineValue : virt.lineValue,
           lightLevel: useRealHw ? prev.lightLevel : virt.lightLevel,
+          soundLevel: useRealHw ? prev.soundLevel : virt.soundLevel,
         };
       });
       if (newlyCollected) {
@@ -568,7 +577,8 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
             cur.angleDeg,
             env.toyProps,
             env.trackMode,
-            env.roomDark
+            env.roomDark,
+            Boolean(env.roomLoud)
           );
           const evalState: LiveBotState = useRealHw
             ? cur
@@ -577,6 +587,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
                 ultrasonicCm: virt.ultrasonicCm,
                 lineValue: virt.lineValue,
                 lightLevel: virt.lightLevel,
+                soundLevel: virt.soundLevel,
               };
           if (checkCondition(cond, threshold, evalState)) {
             await runList(block.children || [], depth + 1);

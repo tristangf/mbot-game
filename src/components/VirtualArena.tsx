@@ -12,6 +12,8 @@ interface VirtualArenaProps {
   onChangeTrackMode: (next: 'none' | 'lineEdge' | 'ovalTrack') => void;
   roomDark: boolean;
   onToggleRoomDark: () => void;
+  roomLoud?: boolean;
+  onToggleRoomLoud?: () => void;
   onResetArena: () => void;
   isConnectedHardware: boolean;
   collectibles?: ArenaCollectible[];
@@ -28,6 +30,8 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
   onChangeTrackMode,
   roomDark,
   onToggleRoomDark,
+  roomLoud = false,
+  onToggleRoomLoud,
   onResetArena,
   isConnectedHardware,
   collectibles = [],
@@ -133,6 +137,21 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
             {roomDark ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
             {roomDark ? 'Night' : 'Day'}
           </button>
+
+          {onToggleRoomLoud && (
+            <button
+              type="button"
+              onClick={onToggleRoomLoud}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 border transition ${
+                roomLoud
+                  ? 'bg-[#ffe4ea] text-[#be123c] border-[#f46b87]'
+                  : 'bg-[#f8f5f0] text-[#6d7891] border-[#e5dcd2]'
+              }`}
+              title="Toggle Loud Clap / Quiet Room to test the Light & Sound Add-On Sound Sensor"
+            >
+              <span>{roomLoud ? '👏 Clap!' : '🤫 Quiet'}</span>
+            </button>
+          )}
 
           <select
             aria-label="Black tape floor track"
