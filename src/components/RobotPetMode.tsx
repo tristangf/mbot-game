@@ -1,10 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Heart, Moon, Music, Sparkles, Zap } from 'lucide-react';
+import { Heart, Mic, MicOff, Moon, Music, Sparkles, Zap } from 'lucide-react';
 import { FRIEND_LIST } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import { playSimTone, speakUkAloud } from '../lib/soundAndSpeech';
+import { matchVoiceNameCommand } from '../lib/voiceCommands';
 import type { ConnectionMode, LiveBotState, MbotCalibration } from '../types';
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  0: SpeechRecognitionAlternativeLike;
+}
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
 interface RobotPetModeProps {
   calibration: MbotCalibration;
@@ -45,6 +69,15 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   const [autoSenseActive, setAutoSenseActive] = useState(true);
   const cooldownRef = useRef<number>(0);
 
+  // Voice Name Listener (uses Chromebook microphone via Chrome SpeechRecognition)
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [lastHeard, setLastHeard] = useState('');
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const wantListeningRef = useRef(false);
+  const voiceCooldownRef = useRef<number>(0);
+  const voiceHandlerRef = useRef<(transcript: string) => void>(() => {});
+
   // Simon Says Light & Note Memory Game
   const [simonSeq, setSimonSeq] = useState<number[]>([]);
   const [simonInput, setSimonInput] = useState<number[]>([]);
@@ -56,6 +89,12 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   useEffect(() => {
     return () => {
       simonRunIdRef.current += 1;
+      wantListeningRef.current = false;
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
     };
   }, []);
 
@@ -197,6 +236,132 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
     }
   };
 
+  const handleSpokenTranscript = async (transcript: string) => {
+    setLastHeard(transcript);
+    const match = matchVoiceNameCommand(transcript, calibration.botName);
+    if (!match) return;
+    const now = Date.now();
+    if (now - voiceCooldownRef.current < 2200) return;
+    voiceCooldownRef.current = now;
+
+    const real = connectionMode !== 'disconnected';
+    if (match.action === 'stop') {
+      setMood('curious');
+      setStatusBubble(`Stopping right away, ${calibration.commanderName}! 🛑`);
+      if (real) await hardware.stopAll();
+      return;
+    }
+    if (match.action === 'come') {
+      setMood('happy');
+      setStatusBubble(`Coming, ${calibration.commanderName}! Zooming over to you! 🚗✨`);
+      onBoostHappiness(15);
+      playSimTone(659, 120, calibration.simAudio);
+      speakUkAloud(`Coming ${calibration.commanderName}!`, calibration.voiceEnabled, calibration.preferredVoiceName);
+      if (real) {
+        await hardware.setLeds('both', { r: 250, g: 204, b: 21 });
+        await hardware.playTone(659, 130);
+        await hardware.setMotors(145, 145);
+        await new Promise((r) => window.setTimeout(r, 750));
+        await hardware.setMotors(0, 0);
+      }
+      return;
+    }
+    if (match.action === 'dance') {
+      await performPetReaction('dancing', `You said dance! ${calibration.botName} is spinning! 🌀🎶`);
+      return;
+    }
+    if (match.action === 'sing') {
+      await performPetReaction('happy', `Singing a happy song just for ${calibration.commanderName}! 🎵`);
+      return;
+    }
+    if (match.action === 'sleep') {
+      await performPetReaction('sleepy', `Goodnight ${calibration.commanderName}... sweet robot dreams! 🌙`);
+      return;
+    }
+    // Default: called mBot by name!
+    confetti({ particleCount: 30, spread: 50, origin: { y: 0.7 } });
+    speakUkAloud(
+      `Yes ${calibration.commanderName}! I heard you call my name!`,
+      calibration.voiceEnabled,
+      calibration.preferredVoiceName
+    );
+    await performPetReaction(
+      'giggly',
+      `Beep-beep! Yes ${calibration.commanderName}, I heard you call "${calibration.botName}"! 💛`
+    );
+  };
+
+  useEffect(() => {
+    voiceHandlerRef.current = (t: string) => {
+      void handleSpokenTranscript(t);
+    };
+  });
+
+  const toggleVoiceListener = () => {
+    setVoiceError(null);
+    if (voiceListening) {
+      wantListeningRef.current = false;
+      setVoiceListening(false);
+      try {
+        recognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      return;
+    }
+
+    const w = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor) {
+      setVoiceError('Voice recognition needs Chrome or a Chromebook microphone!');
+      return;
+    }
+
+    try {
+      const rec = new Ctor();
+      rec.lang = 'en-GB';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (event) => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const phrase = event.results[i]?.[0]?.transcript?.trim();
+          if (phrase) {
+            voiceHandlerRef.current(phrase);
+          }
+        }
+      };
+      rec.onerror = (ev) => {
+        if (ev.error === 'not-allowed') {
+          wantListeningRef.current = false;
+          setVoiceListening(false);
+          setVoiceError('Please allow microphone access in Chrome so mBot can hear his name!');
+        }
+      };
+      rec.onend = () => {
+        if (wantListeningRef.current) {
+          try {
+            rec.start();
+          } catch {
+            setVoiceListening(false);
+            wantListeningRef.current = false;
+          }
+        } else {
+          setVoiceListening(false);
+        }
+      };
+      recognitionRef.current = rec;
+      wantListeningRef.current = true;
+      rec.start();
+      setVoiceListening(true);
+      setStatusBubble(`🎙️ Listening! Call "${calibration.botName}!" or say "${calibration.botName} dance!"`);
+    } catch {
+      setVoiceError('Could not start microphone listener.');
+    }
+  };
+
   // Live sensor pet reactions when real mBot is connected!
   useEffect(() => {
     if (!autoSenseActive || connectionMode === 'disconnected') return;
@@ -310,6 +475,49 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
           </p>
 
           <div className="grid grid-cols-2 gap-2.5 mt-4">
+            <button
+              type="button"
+              onClick={toggleVoiceListener}
+              className={`col-span-2 p-3.5 rounded-2xl border-2 font-black text-xs flex items-center justify-between gap-2 transition ${
+                voiceListening
+                  ? 'bg-[#fef2f2] border-[#f87171] text-[#b91c1c] shadow-xs'
+                  : 'bg-[#eef6ff] border-[#93c5fd] text-[#1d4ed8] hover:bg-[#dbeafe]'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {voiceListening ? (
+                  <MicOff className="w-5 h-5 animate-pulse" />
+                ) : (
+                  <Mic className="w-5 h-5" />
+                )}
+                <span>
+                  {voiceListening
+                    ? `🎙️ Listening for "${calibration.botName}"... (Tap to Stop)`
+                    : `🎙️ Call "${calibration.botName}" by Name!`}
+                </span>
+              </span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/80 font-extrabold">
+                {voiceListening ? 'LIVE MIC' : 'Chromebook Mic'}
+              </span>
+            </button>
+            {voiceListening && (
+              <div className="col-span-2 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] px-3 py-2 text-[11px] font-bold text-[#475569]">
+                Try saying: <strong>&ldquo;Hey {calibration.botName}!&rdquo;</strong>,{' '}
+                <strong>&ldquo;{calibration.botName} come here!&rdquo;</strong>,{' '}
+                <strong>&ldquo;{calibration.botName} dance!&rdquo;</strong>, or{' '}
+                <strong>&ldquo;{calibration.botName} sleep!&rdquo;</strong>
+                {lastHeard && (
+                  <div className="mt-1 text-[#5643c7]">
+                    👂 Heard: &ldquo;{lastHeard}&rdquo;
+                  </div>
+                )}
+              </div>
+            )}
+            {voiceError && (
+              <div className="col-span-2 rounded-xl bg-[#fff1f2] border border-[#fda4af] px-3 py-2 text-[11px] font-bold text-[#be123c]">
+                ⚠️ {voiceError}
+              </div>
+            )}
             <button
               type="button"
               onClick={() =>
