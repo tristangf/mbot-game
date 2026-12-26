@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Flashlight, Play, Plug, RotateCcw, Square } from 'lucide-react';
+import { computeDualLightSteer } from '../data/sensorPresets';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import { playSimTone } from '../lib/soundAndSpeech';
 import type { ConnectionMode, LiveBotState, MbotCalibration } from '../types';
@@ -27,34 +28,6 @@ function makeFirefly(id: number): Firefly {
   };
 }
 
-export function computeDualLightSteer(
-  leftLight: number,
-  rightLight: number,
-  threshold: number,
-  dualMode: boolean
-): { leftMotor: number; rightMotor: number; action: 'left' | 'right' | 'forward' | 'wait' } {
-  if (!dualMode) {
-    if (leftLight >= threshold) {
-      return { leftMotor: 140, rightMotor: 140, action: 'forward' };
-    }
-    return { leftMotor: 0, rightMotor: 0, action: 'wait' };
-  }
-  const brightest = Math.max(leftLight, rightLight);
-  if (brightest < threshold) {
-    return { leftMotor: 0, rightMotor: 0, action: 'wait' };
-  }
-  const diff = leftLight - rightLight;
-  if (diff > 55) {
-    // Left sensor is brighter -> steer left (slow left wheel, faster right wheel)
-    return { leftMotor: 65, rightMotor: 155, action: 'left' };
-  }
-  if (diff < -55) {
-    // Right sensor is brighter -> steer right (faster left wheel, slow right wheel)
-    return { leftMotor: 155, rightMotor: 65, action: 'right' };
-  }
-  return { leftMotor: 145, rightMotor: 145, action: 'forward' };
-}
-
 export const TorchChaserGame: React.FC<TorchChaserGameProps> = ({
   calibration,
   hardware,
@@ -74,16 +47,19 @@ export const TorchChaserGame: React.FC<TorchChaserGameProps> = ({
   const [simSensors, setSimSensors] = useState({ left: 620, right: 620, action: 'wait' as 'left' | 'right' | 'forward' | 'wait' });
 
   const torchRef = useRef(torchPos);
-  torchRef.current = torchPos;
   const fireflyRef = useRef(firefly);
-  fireflyRef.current = firefly;
   const botPosRef = useRef(botPos);
-  botPosRef.current = botPos;
   const thresholdRef = useRef(threshold);
-  thresholdRef.current = threshold;
   const botStateRef = useRef(botState);
-  botStateRef.current = botState;
   const lastActionRef = useRef<string>('');
+
+  useEffect(() => {
+    torchRef.current = torchPos;
+    fireflyRef.current = firefly;
+    botPosRef.current = botPos;
+    thresholdRef.current = threshold;
+    botStateRef.current = botState;
+  }, [torchPos, firefly, botPos, threshold, botState]);
 
   const hasDualLight = (calibration.lightRightPort ?? 0) >= 1 && (calibration.lightRightPort ?? 0) <= 4;
   const realConnected = connectionMode !== 'disconnected';

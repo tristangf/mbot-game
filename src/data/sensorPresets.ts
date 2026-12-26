@@ -222,3 +222,29 @@ export function findPortConflicts(cal: MbotCalibration): PortConflict[] {
   }
   return conflicts.sort((a, b) => a.port - b.port);
 }
+
+export function computeDualLightSteer(
+  leftLight: number,
+  rightLight: number,
+  threshold: number,
+  dualMode: boolean
+): { leftMotor: number; rightMotor: number; action: 'left' | 'right' | 'forward' | 'wait' } {
+  if (!dualMode) {
+    if (leftLight >= threshold) {
+      return { leftMotor: 140, rightMotor: 140, action: 'forward' };
+    }
+    return { leftMotor: 0, rightMotor: 0, action: 'wait' };
+  }
+  const brightest = Math.max(leftLight, rightLight);
+  if (brightest < threshold) {
+    return { leftMotor: 0, rightMotor: 0, action: 'wait' };
+  }
+  const diff = leftLight - rightLight;
+  if (diff > 55) {
+    return { leftMotor: 65, rightMotor: 155, action: 'left' };
+  }
+  if (diff < -55) {
+    return { leftMotor: 155, rightMotor: 65, action: 'right' };
+  }
+  return { leftMotor: 145, rightMotor: 145, action: 'forward' };
+}

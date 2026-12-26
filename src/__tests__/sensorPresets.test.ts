@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeDualLightSteer,
   findPortConflicts,
   matchSensorPresetId,
   SENSOR_CONFIG_PRESETS,
 } from '../data/sensorPresets';
-import { computeDualLightSteer } from '../components/TorchChaserGame';
 import type { MbotCalibration } from '../types';
 
 const BASE_CAL: MbotCalibration = {
