@@ -12,7 +12,8 @@ export interface SensorConfigPreset {
   ports: {
     ultrasonicPort: number; // 0 = unplugged, 1..4
     linePort: number;       // 0 = unplugged, 1..4
-    lightPort: number;      // 6 = onboard, 1..4 = external add-on
+    lightPort: number;      // 6 = onboard, 1..4 = external Left Light Sensor
+    lightRightPort: number; // 0 = none, 1..4 = external Right Light Sensor
     soundPort: number;      // 0 = unplugged, 1..4
     extLedPort: number;     // 0 = none, 1..4
   };
@@ -43,6 +44,7 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
       ultrasonicPort: 3,
       linePort: 2,
       lightPort: 6,
+      lightRightPort: 0,
       soundPort: 0,
       extLedPort: 0,
     },
@@ -73,37 +75,39 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
       ultrasonicPort: 3,
       linePort: 2,
       lightPort: 6,
+      lightRightPort: 0,
       soundPort: 4,
       extLedPort: 1,
     },
   },
   {
     id: 'light-chaser',
-    name: 'Light-Chasing Firefly Bot',
+    name: 'Dual-Light Torch Chaser!',
     badge: 'Add-On Build #1',
     icon: '🔦',
-    bestFor: 'Quest 7.3 (Torch-Chasing Firefly) & dark-room flashlight chases',
+    bestFor: 'Torch-Chaser Live Game! Steers Left & Right automatically toward a flashlight!',
     description:
-      'Mounts the external Me Light Sensor right on the front bumper so mBot spots a torch beam from straight ahead.',
+      'Uses BOTH Me Light Sensors from the Add-On Pack (Left on Port 3 + Right on Port 4) plus Sound Sensor on Port 2 and 4-LED RGB Headlights on Port 1!',
     partsNeeded: [
-      'External Me Light Sensor (from Add-On Pack)',
-      'Me RGB LED (4-LED strip — headlight beam)',
-      'Me Sound Sensor (optional clap turbo boost)',
-      'Me Line Follower (stays on Port 2)',
+      '2× Me Light Sensors (Left & Right from Add-On Pack)',
+      '1× Me RGB LED (4-LED headlight strip)',
+      '1× Me Sound Sensor (clap turbo boost)',
+      '4× RJ25 cables',
     ],
     steps: [
-      'Switch mBot power OFF.',
+      'Switch mBot power OFF first.',
       'Plug the Me RGB LED (4-LED strip) into Port 1 as a bright front headlight.',
-      'Keep the Me Line Follower plugged into Port 2.',
-      'Unplug Ultrasonic from Port 3 and plug the External Me Light Sensor into Port 3, facing straight forward on the front bracket.',
-      'Plug the Me Sound Sensor into Port 4 (optional, for clap-to-start).',
-      'Click "Apply This Configuration" so the app reads Light from Port 3 and pauses Ultrasonic polling.',
+      'Plug the Me Sound Sensor into Port 2 (you can mount it on the back or side!).',
+      'Plug the LEFT Me Light Sensor into Port 3 (angled slightly forward-left on the front bracket).',
+      'Plug the RIGHT Me Light Sensor into Port 4 (angled slightly forward-right on the front bracket).',
+      'Click "Apply This Configuration", then open Floor Games → Torch-Chaser Live Game and shine a torch left or right!',
     ],
     ports: {
       ultrasonicPort: 0,
-      linePort: 2,
+      linePort: 0,
       lightPort: 3,
-      soundPort: 4,
+      lightRightPort: 4,
+      soundPort: 2,
       extLedPort: 1,
     },
   },
@@ -133,6 +137,7 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
       ultrasonicPort: 3,
       linePort: 0,
       lightPort: 4,
+      lightRightPort: 0,
       soundPort: 2,
       extLedPort: 1,
     },
@@ -162,6 +167,7 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
       ultrasonicPort: 0,
       linePort: 0,
       lightPort: 4,
+      lightRightPort: 0,
       soundPort: 3,
       extLedPort: 1,
     },
@@ -171,12 +177,14 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
 export function matchSensorPresetId(cal: MbotCalibration): string | null {
   const soundPort = cal.soundPort ?? 4;
   const extLedPort = cal.extLedPort ?? 0;
+  const lightRightPort = cal.lightRightPort ?? 0;
   for (const preset of SENSOR_CONFIG_PRESETS) {
     const p = preset.ports;
     if (
       cal.ultrasonicPort === p.ultrasonicPort &&
       cal.linePort === p.linePort &&
       cal.lightPort === p.lightPort &&
+      lightRightPort === p.lightRightPort &&
       soundPort === p.soundPort &&
       extLedPort === p.extLedPort
     ) {
@@ -201,7 +209,8 @@ export function findPortConflicts(cal: MbotCalibration): PortConflict[] {
   };
   add(cal.ultrasonicPort, 'Ultrasonic');
   add(cal.linePort, 'Line Follower');
-  add(cal.lightPort, 'External Light');
+  add(cal.lightPort, cal.lightRightPort ? 'Left Light' : 'External Light');
+  add(cal.lightRightPort ?? 0, 'Right Light');
   add(cal.soundPort ?? 4, 'Sound Sensor');
   add(cal.extLedPort ?? 0, 'Add-On RGB LED');
 

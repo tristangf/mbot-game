@@ -4,6 +4,7 @@ import {
   matchSensorPresetId,
   SENSOR_CONFIG_PRESETS,
 } from '../data/sensorPresets';
+import { computeDualLightSteer } from '../components/TorchChaserGame';
 import type { MbotCalibration } from '../types';
 
 const BASE_CAL: MbotCalibration = {
@@ -47,5 +48,14 @@ describe('Sensor Wiring Presets & Port Conflict Detection', () => {
     const conflicts = findPortConflicts(conflicted);
     expect(conflicts).toEqual([{ port: 3, sensors: ['Ultrasonic', 'Sound Sensor'] }]);
     expect(matchSensorPresetId(conflicted)).toBeNull();
+  });
+
+  it('steers Left, Right, Forward, or Wait based on dual light sensor readings', () => {
+    expect(computeDualLightSteer(750, 420, 400, true).action).toBe('left');
+    expect(computeDualLightSteer(420, 780, 400, true).action).toBe('right');
+    expect(computeDualLightSteer(710, 700, 400, true).action).toBe('forward');
+    expect(computeDualLightSteer(220, 210, 400, true).action).toBe('wait');
+    expect(computeDualLightSteer(600, 100, 400, false).action).toBe('forward');
+    expect(computeDualLightSteer(200, 900, 400, false).action).toBe('wait');
   });
 });

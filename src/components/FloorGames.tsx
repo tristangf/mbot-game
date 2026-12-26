@@ -4,17 +4,20 @@ import { CheckCircle2, Play, Sparkles, Square, Volume2, Wrench } from 'lucide-re
 import { cloneBlocks, FLOOR_GAMES, TOY_FRIENDS } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import { playSimTone, speakUkAloud } from '../lib/soundAndSpeech';
-import type { BlockItem, ConnectionMode, FloorGameCard, MbotCalibration } from '../types';
+import { TorchChaserGame } from './TorchChaserGame';
+import type { BlockItem, ConnectionMode, FloorGameCard, LiveBotState, MbotCalibration } from '../types';
 
 interface FloorGamesProps {
   completedFloorIds: string[];
   calibration: MbotCalibration;
   hardware: MbotHardwareDriver;
   connectionMode: ConnectionMode;
+  botState: LiveBotState;
   bowlingBest: number;
   onUpdateBowlingBest: (pins: number) => void;
   onCompleteFloorGame: (card: FloorGameCard) => void;
   onOpenFreeLab: (starterBlocks?: BlockItem[]) => void;
+  onOpenWiring: () => void;
 }
 
 export const FloorGames: React.FC<FloorGamesProps> = ({
@@ -22,10 +25,12 @@ export const FloorGames: React.FC<FloorGamesProps> = ({
   calibration,
   hardware,
   connectionMode,
+  botState,
   bowlingBest,
   onUpdateBowlingBest,
   onCompleteFloorGame,
   onOpenFreeLab,
+  onOpenWiring,
 }) => {
   const [lastBowl, setLastBowl] = useState<number | null>(null);
   const [statuesState, setStatuesState] = useState<'idle' | 'dancing' | 'frozen'>('idle');
@@ -97,6 +102,14 @@ export const FloorGames: React.FC<FloorGamesProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
+      <TorchChaserGame
+        calibration={calibration}
+        hardware={hardware}
+        connectionMode={connectionMode}
+        botState={botState}
+        onOpenWiring={onOpenWiring}
+      />
+
       <div className="bg-white rounded-3xl border-2 border-[#eee6dc] p-5 shadow-sm flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3.5">
           <img

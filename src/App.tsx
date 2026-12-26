@@ -143,6 +143,7 @@ export function App() {
             ultrasonicCm: snap.ultrasonicCm ?? prev.ultrasonicCm,
             lineValue: snap.lineValue ?? prev.lineValue,
             lightLevel: snap.lightLevel ?? prev.lightLevel,
+            lightRightLevel: snap.lightRightLevel ?? prev.lightRightLevel,
             soundLevel: snap.soundLevel ?? prev.soundLevel,
             buttonPressed: snap.buttonPressed ?? prev.buttonPressed,
           }));
@@ -795,6 +796,7 @@ export function App() {
             calibration={calibration}
             hardware={hardware}
             connectionMode={connectionMode}
+            botState={botState}
             bowlingBest={progress.bowlingBest || 0}
             onUpdateBowlingBest={(pins) =>
               setProgress((prev) => ({
@@ -804,6 +806,7 @@ export function App() {
             }
             onCompleteFloorGame={handleCompleteFloorGame}
             onOpenFreeLab={(starterBlocks) => openMission(null, starterBlocks)}
+            onOpenWiring={() => openConnectModal('wiring')}
           />
         )}
 

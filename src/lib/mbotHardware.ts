@@ -42,6 +42,7 @@ const IDX_ULTRASONIC = 0x11;
 const IDX_LINE = 0x12;
 const IDX_LIGHT = 0x13;
 const IDX_SOUND = 0x14;
+const IDX_LIGHT_RIGHT = 0x15;
 const IDX_BUTTON_PUSH = 0x80;
 
 const DEV_VERSION = 0;
@@ -76,6 +77,7 @@ export interface SensorSnapshot {
   ultrasonicCm?: number;
   lineValue?: number;
   lightLevel?: number;
+  lightRightLevel?: number;
   soundLevel?: number;
   buttonPressed?: boolean;
 }
@@ -462,6 +464,10 @@ export class MbotHardwareDriver {
             this.onSensorCallback?.({
               lightLevel: Math.max(0, Math.min(1023, Math.round(value))),
             });
+          } else if (idx === IDX_LIGHT_RIGHT) {
+            this.onSensorCallback?.({
+              lightRightLevel: Math.max(0, Math.min(1023, Math.round(value))),
+            });
           } else if (idx === IDX_SOUND) {
             this.onSensorCallback?.({
               soundLevel: Math.max(0, Math.min(1023, Math.round(value))),
@@ -521,6 +527,10 @@ export class MbotHardwareDriver {
       }
       if (cal.lightPort >= 1) {
         activePolls.push(() => void this.requestSensor(IDX_LIGHT, DEV_LIGHT, cal.lightPort));
+      }
+      const lightRightPort = cal.lightRightPort ?? 0;
+      if (lightRightPort >= 1 && lightRightPort <= 4) {
+        activePolls.push(() => void this.requestSensor(IDX_LIGHT_RIGHT, DEV_LIGHT, lightRightPort));
       }
       const soundPort = cal.soundPort ?? 4;
       if (soundPort >= 1 && soundPort <= 4) {

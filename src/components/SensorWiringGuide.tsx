@@ -56,13 +56,23 @@ function getPortOccupants(ports: SensorConfigPreset['ports']): Record<1 | 2 | 3 
     wireColor: '#8b5cf6',
     bgColor: '#ede9fe',
   });
+  const hasDualLight = ports.lightRightPort >= 1 && ports.lightRightPort <= 4;
   if (ports.lightPort >= 1 && ports.lightPort <= 4) {
     put(ports.lightPort, {
       icon: '☀️',
-      label: 'External Me Light',
-      shortLabel: 'Light Sensor',
+      label: hasDualLight ? 'Left Me Light Sensor' : 'External Me Light',
+      shortLabel: hasDualLight ? 'Left Light' : 'Light Sensor',
       wireColor: '#ec4899',
       bgColor: '#fce7f3',
+    });
+  }
+  if (hasDualLight) {
+    put(ports.lightRightPort, {
+      icon: '🔦',
+      label: 'Right Me Light Sensor',
+      shortLabel: 'Right Light',
+      wireColor: '#f97316',
+      bgColor: '#ffedd5',
     });
   }
   return map;
@@ -87,6 +97,7 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
         ultrasonicPort: calibration.ultrasonicPort,
         linePort: calibration.linePort,
         lightPort: calibration.lightPort,
+        lightRightPort: calibration.lightRightPort ?? 0,
         soundPort: calibration.soundPort ?? 4,
         extLedPort: calibration.extLedPort ?? 0,
       }
@@ -99,6 +110,7 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
       ultrasonicPort: selectedPreset.ports.ultrasonicPort,
       linePort: selectedPreset.ports.linePort,
       lightPort: selectedPreset.ports.lightPort,
+      lightRightPort: selectedPreset.ports.lightRightPort,
       soundPort: selectedPreset.ports.soundPort,
       extLedPort: selectedPreset.ports.extLedPort,
     });
@@ -181,9 +193,11 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
             </span>
           </div>
           <span className="text-[11px] font-bold text-[#475569]">
-            {displayPorts.lightPort === 6
-              ? '☀️ Using Onboard Light Sensor (Port 6)'
-              : `☀️ Using External Light Sensor (Port ${displayPorts.lightPort})`}
+            {displayPorts.lightRightPort >= 1
+              ? `☀️ Dual Light: Left P${displayPorts.lightPort} + Right P${displayPorts.lightRightPort}`
+              : displayPorts.lightPort === 6
+                ? '☀️ Using Onboard Light Sensor (Port 6)'
+                : `☀️ Using External Light Sensor (Port ${displayPorts.lightPort})`}
           </span>
         </div>
 

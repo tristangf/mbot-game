@@ -143,9 +143,10 @@ describe('MbotHardwareDriver Makeblock FF 55 Protocol', () => {
     expect([...sent[1]]).toEqual([0xff, 0x55, 0x09, 0x00, 0x02, 0x08, 0x01, 0x02, 0x00, 255, 120, 0]);
 
     // Sound sensor frame: IDX_SOUND = 0x14, float 512.0 (0x00 0x00 0x00 0x44 LE)
-    const soundHex = 'ff551402000000440d0a';
-    const bytes = new Uint8Array(soundHex.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
+    // Right light sensor frame: IDX_LIGHT_RIGHT = 0x15, float 640.0 (0x00 0x00 0x20 0x44 LE)
+    const sensorHex = 'ff551402000000440d0aff551502000020440d0a';
+    const bytes = new Uint8Array(sensorHex.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
     internal.handleIncomingBytes(bytes);
-    expect(snapshots).toEqual([{ soundLevel: 512 }]);
+    expect(snapshots).toEqual([{ soundLevel: 512 }, { lightRightLevel: 640 }]);
   });
 });

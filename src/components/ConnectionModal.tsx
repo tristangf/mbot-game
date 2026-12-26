@@ -402,7 +402,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                   </select>
                 </label>
                 <label className="font-bold text-[#25304a] flex flex-col gap-1">
-                  ☀️ Light Sensor Port
+                  ☀️ Left / Main Light
                   <select
                     value={calibration.lightPort}
                     onChange={(e) =>
@@ -414,6 +414,23 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     {[1, 2, 3, 4].map((p) => (
                       <option key={p} value={p}>
                         Port {p} (Add-on)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="font-bold text-[#25304a] flex flex-col gap-1">
+                  🔦 Right Light (Dual)
+                  <select
+                    value={calibration.lightRightPort ?? 0}
+                    onChange={(e) =>
+                      onUpdateCalibration({ lightRightPort: Number(e.target.value) })
+                    }
+                    className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
+                  >
+                    <option value={0}>None (Single Light)</option>
+                    {[1, 2, 3, 4].map((p) => (
+                      <option key={p} value={p}>
+                        Port {p} (Right Light)
                       </option>
                     ))}
                   </select>
