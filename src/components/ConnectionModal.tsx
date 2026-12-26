@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Bluetooth, CheckCircle2, Download, Settings, Upload, Usb, Volume2, Wrench, X } from 'lucide-react';
+import { Bluetooth, CheckCircle2, Download, Plug, Settings, Upload, Usb, Volume2, Wrench, X } from 'lucide-react';
 import { MbotHardwareDriver } from '../lib/mbotHardware';
 import { listEnglishVoices, speakUkAloud } from '../lib/soundAndSpeech';
+import { SensorWiringGuide } from './SensorWiringGuide';
 import type { ConnectionMode, MbotCalibration, UserProgress } from '../types';
 
 interface ConnectionModalProps {
   isOpen: boolean;
+  view?: 'connect' | 'wiring';
+  onChangeView?: (view: 'connect' | 'wiring') => void;
   onClose: () => void;
   hardware: MbotHardwareDriver;
   connectionMode: ConnectionMode;
@@ -18,6 +21,8 @@ interface ConnectionModalProps {
 
 export const ConnectionModal: React.FC<ConnectionModalProps> = ({
   isOpen,
+  view = 'connect',
+  onChangeView,
   onClose,
   hardware,
   connectionMode,
@@ -29,8 +34,12 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
 }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState<'usb' | 'ble' | null>(null);
+  const [localView, setLocalView] = useState<'connect' | 'wiring'>(view);
   const [showParentSettings, setShowParentSettings] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>(() => listEnglishVoices());
+
+  const modalView = onChangeView ? view : localView;
+  const setModalView = onChangeView ?? setLocalView;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -93,7 +102,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl border-2 border-[#eee6dc] max-w-xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div className="bg-white rounded-3xl border-2 border-[#eee6dc] max-w-2xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2.5">
             <img
@@ -103,10 +112,14 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
             />
             <div>
               <h2 className="text-xl font-black text-[#25304a]">
-                Connect {calibration.botName} on Chromebook
+                {modalView === 'wiring'
+                  ? `${calibration.botName} Sensor Wiring & Configurations`
+                  : `Connect ${calibration.botName} on Chromebook`}
               </h2>
               <p className="text-xs font-bold text-[#6d7891]">
-                Works wirelessly over Bluetooth OR plugged in with the USB cable!
+                {modalView === 'wiring'
+                  ? 'Pick a sensor setup below for visual mCore wiring diagrams & plugging steps!'
+                  : 'Works wirelessly over Bluetooth OR plugged in with the USB cable!'}
               </p>
             </div>
           </div>
@@ -119,6 +132,42 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Top Mode Switcher: Connect vs Sensor Wiring Guide */}
+        <div className="grid grid-cols-2 gap-2 mb-4 p-1 rounded-2xl bg-[#f5f2ed] border border-[#e7dfd5]">
+          <button
+            type="button"
+            onClick={() => setModalView('connect')}
+            className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition ${
+              modalView === 'connect'
+                ? 'bg-white text-[#25304a] shadow-xs'
+                : 'text-[#6d7891] hover:text-[#25304a]'
+            }`}
+          >
+            <Bluetooth className="w-3.5 h-3.5 text-[#7c68d8]" />
+            Connect &amp; Parent Setup
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalView('wiring')}
+            className={`py-2 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition ${
+              modalView === 'wiring'
+                ? 'bg-white text-[#25304a] shadow-xs'
+                : 'text-[#6d7891] hover:text-[#25304a]'
+            }`}
+          >
+            <Plug className="w-3.5 h-3.5 text-[#2563eb]" />
+            Sensor Wiring &amp; Diagrams
+          </button>
+        </div>
+
+        {modalView === 'wiring' ? (
+          <SensorWiringGuide
+            calibration={calibration}
+            onUpdateCalibration={onUpdateCalibration}
+          />
+        ) : (
+          <>
 
         {/* Active Connection Status */}
         {connectionMode !== 'disconnected' && (
@@ -310,6 +359,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     }
                     className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
                   >
+                    <option value={0}>Unplugged (Off)</option>
                     {[1, 2, 3, 4].map((p) => (
                       <option key={p} value={p}>
                         Port {p} {p === 3 ? '(Standard)' : ''}
@@ -326,6 +376,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     }
                     className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
                   >
+                    <option value={0}>Unplugged (Off)</option>
                     {[1, 2, 3, 4].map((p) => (
                       <option key={p} value={p}>
                         Port {p} {p === 2 ? '(Standard)' : ''}
@@ -342,6 +393,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     }
                     className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
                   >
+                    <option value={0}>Unplugged (Off)</option>
                     {[1, 2, 3, 4].map((p) => (
                       <option key={p} value={p}>
                         Port {p} {p === 4 ? '(Add-on)' : ''}
@@ -499,6 +551,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
             </div>
           )}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

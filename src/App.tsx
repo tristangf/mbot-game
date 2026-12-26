@@ -104,6 +104,11 @@ export function App() {
     undefined
   );
   const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [connectModalView, setConnectModalView] = useState<'connect' | 'wiring'>('connect');
+  const openConnectModal = (view: 'connect' | 'wiring' = 'connect') => {
+    setConnectModalView(view);
+    setConnectModalOpen(true);
+  };
   const [connectionMode, setConnectionMode] = useState<ConnectionMode>('disconnected');
   const [deviceLabel, setDeviceLabel] = useState('');
   const [quoteIdx, setQuoteIdx] = useState(0);
@@ -360,7 +365,16 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setConnectModalOpen(true)}
+              onClick={() => openConnectModal('wiring')}
+              className="px-3 py-1.5 rounded-full bg-[#eef6ff] border border-[#93c5fd] text-xs font-black text-[#1d4ed8] hover:bg-[#dbeafe] transition"
+              title="mBot Sensor Wiring Diagrams & Configurations"
+            >
+              🔌 Wiring
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openConnectModal('connect')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold flex items-center gap-1.5 border-2 transition ${
                 connectionMode !== 'disconnected'
                   ? 'bg-[#e6faf3] border-[#34d399] text-[#065f46]'
@@ -832,6 +846,8 @@ export function App() {
       {/* USB & Bluetooth Chromebook Connection Modal */}
       <ConnectionModal
         isOpen={connectModalOpen}
+        view={connectModalView}
+        onChangeView={setConnectModalView}
         onClose={() => setConnectModalOpen(false)}
         hardware={hardware}
         connectionMode={connectionMode}

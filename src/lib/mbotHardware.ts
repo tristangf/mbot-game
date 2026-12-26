@@ -512,16 +512,23 @@ export class MbotHardwareDriver {
     this.pollTimer = window.setInterval(() => {
       if (this.mode === 'disconnected') return;
       const cal = this.calibration;
-      const step = this.pollStep++ % 4;
-      if (step === 0) {
-        void this.requestSensor(IDX_ULTRASONIC, DEV_ULTRASONIC, cal.ultrasonicPort);
-      } else if (step === 1) {
-        void this.requestSensor(IDX_LINE, DEV_LINEFOLLOWER, cal.linePort);
-      } else if (step === 2) {
-        void this.requestSensor(IDX_LIGHT, DEV_LIGHT, cal.lightPort);
-      } else {
-        void this.requestSensor(IDX_SOUND, DEV_SOUND, cal.soundPort ?? 4);
+      const activePolls: Array<() => void> = [];
+      if (cal.ultrasonicPort >= 1 && cal.ultrasonicPort <= 4) {
+        activePolls.push(() => void this.requestSensor(IDX_ULTRASONIC, DEV_ULTRASONIC, cal.ultrasonicPort));
       }
+      if (cal.linePort >= 1 && cal.linePort <= 4) {
+        activePolls.push(() => void this.requestSensor(IDX_LINE, DEV_LINEFOLLOWER, cal.linePort));
+      }
+      if (cal.lightPort >= 1) {
+        activePolls.push(() => void this.requestSensor(IDX_LIGHT, DEV_LIGHT, cal.lightPort));
+      }
+      const soundPort = cal.soundPort ?? 4;
+      if (soundPort >= 1 && soundPort <= 4) {
+        activePolls.push(() => void this.requestSensor(IDX_SOUND, DEV_SOUND, soundPort));
+      }
+      if (activePolls.length === 0) return;
+      const next = activePolls[this.pollStep++ % activePolls.length];
+      next();
     }, intervalMs);
   }
 
