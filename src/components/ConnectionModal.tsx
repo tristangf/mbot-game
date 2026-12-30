@@ -398,7 +398,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                   </select>
                 </label>
                 <label className="font-bold text-[#25304a] flex flex-col gap-1">
-                  🎤 Sound Sensor Port
+                  🎤 Sound Sensor (Analog ⚫)
                   <select
                     value={calibration.soundPort ?? 4}
                     onChange={(e) =>
@@ -407,11 +407,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
                   >
                     <option value={0}>Unplugged (Off)</option>
-                    {[1, 2, 3, 4].map((p) => (
-                      <option key={p} value={p}>
-                        Port {p} {p === 4 ? '(Add-on)' : ''}
-                      </option>
-                    ))}
+                    <option value={3}>Port 3 (Analog ⚫)</option>
+                    <option value={4}>Port 4 (Analog ⚫ Default)</option>
                   </select>
                 </label>
                 <label className="font-bold text-[#25304a] flex flex-col gap-1">
@@ -424,11 +421,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
                   >
                     <option value={6}>Port 6 (Onboard)</option>
-                    {[1, 2, 3, 4].map((p) => (
-                      <option key={p} value={p}>
-                        Port {p} (Add-on)
-                      </option>
-                    ))}
+                    <option value={3}>Port 3 (Add-on Analog ⚫)</option>
+                    <option value={4}>Port 4 (Add-on Analog ⚫)</option>
                   </select>
                 </label>
                 <label className="font-bold text-[#25304a] flex flex-col gap-1">
@@ -441,11 +435,8 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                     className="bg-white rounded-lg px-2 py-1 border border-[#dfd5c9] font-extrabold"
                   >
                     <option value={0}>None (Single Light)</option>
-                    {[1, 2, 3, 4].map((p) => (
-                      <option key={p} value={p}>
-                        Port {p} (Right Light)
-                      </option>
-                    ))}
+                    <option value={3}>Port 3 (Analog ⚫)</option>
+                    <option value={4}>Port 4 (Analog ⚫)</option>
                   </select>
                 </label>
                 <label className="font-bold text-[#25304a] flex flex-col gap-1">

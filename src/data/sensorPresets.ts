@@ -85,27 +85,27 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
     name: 'Side-by-Side Light & Sound',
     badge: '1 Left + 1 Right',
     icon: '⚖️',
-    bestFor: 'Light Sensor on Left (Port 1) + Sound Sensor on Right (Port 4), keeping Ultrasonic & Line Follower!',
+    bestFor: 'External Light on Left (Port 3 ⚫) + Sound on Right (Port 4 ⚫), keeping Ultrasonic (Port 1) & Line (Port 2)!',
     description:
-      'Mounts the External Me Light Sensor on one side of mBot (Port 1) and the Me Sound Sensor on the opposite side (Port 4) while keeping all standard sensors plugged in!',
+      'Mounts the External Me Light Sensor on one side and Me Sound Sensor on the other using mCore’s two Black Analog ports (Ports 3 & 4), while Ultrasonic moves to Port 1!',
     partsNeeded: [
-      '1× External Me Light Sensor (Left side → Port 1)',
-      '1× Me Sound Sensor (Right side → Port 4)',
-      'Me Ultrasonic Sensor (Port 3) + Me Line Follower (Port 2)',
-      '2× extra RJ25 cables (uses built-in onboard RGB LEDs)',
+      '1× External Me Light Sensor (Black tag → Port 3 ⚫)',
+      '1× Me Sound Sensor (Black tag → Port 4 ⚫)',
+      'Me Ultrasonic Sensor (Yellow tag → Port 1) + Me Line Follower (Blue tag → Port 2)',
+      'Uses mBot’s built-in 2× Onboard RGB LEDs',
     ],
     steps: [
       'Switch mBot power OFF first.',
-      'Mount the External Me Light Sensor on the LEFT side of mBot and plug it into Port 1.',
-      'Keep the Me Line Follower plugged into Port 2.',
-      'Keep the Me Ultrasonic Sensor plugged into Port 3.',
-      'Mount the Me Sound Sensor on the RIGHT side of mBot and plug it into Port 4.',
-      'Click "Apply This Configuration" — mBot uses its built-in 2× RGB LEDs and reads Light from Port 1 + Sound from Port 4!',
+      'Important mCore rule: Black-tag analog sensors (Light & Sound) ONLY work on Port 3 & Port 4 (Ports 1 & 2 are digital-only!).',
+      'Move Me Ultrasonic Sensor (yellow tag) from Port 3 into Port 1.',
+      'Keep Me Line Follower (blue tag) plugged into Port 2.',
+      'Plug External Me Light Sensor (Left side, black tag) into Port 3.',
+      'Plug Me Sound Sensor (Right side, black tag) into Port 4, then click "Apply This Configuration"!',
     ],
     ports: {
-      ultrasonicPort: 3,
+      ultrasonicPort: 1,
       linePort: 2,
-      lightPort: 1,
+      lightPort: 3,
       lightRightPort: 0,
       soundPort: 4,
       extLedPort: 0,
@@ -118,27 +118,27 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
     icon: '🔦',
     bestFor: 'Torch-Chaser Live Game! Steers Left & Right automatically toward a flashlight!',
     description:
-      'Uses BOTH Me Light Sensors from the Add-On Pack (Left on Port 3 + Right on Port 4) plus Sound Sensor on Port 2 and 4-LED RGB Headlights on Port 1!',
+      'Uses BOTH Black-tag Me Light Sensors on mCore’s two Analog ports (Left on Port 3 ⚫ + Right on Port 4 ⚫), plus 4-LED RGB Headlights on Port 1 and Ultrasonic on Port 2!',
     partsNeeded: [
-      '2× Me Light Sensors (Left & Right from Add-On Pack)',
-      '1× Me RGB LED (4-LED headlight strip)',
-      '1× Me Sound Sensor (clap turbo boost)',
-      '4× RJ25 cables',
+      '2× Me Light Sensors (Left → Port 3 ⚫, Right → Port 4 ⚫)',
+      '1× Me RGB LED 4-LED strip (Yellow tag → Port 1)',
+      'Optional: Me Ultrasonic Sensor (Yellow tag → Port 2)',
+      '3–4× RJ25 cables',
     ],
     steps: [
       'Switch mBot power OFF first.',
-      'Plug the Me RGB LED (4-LED strip) into Port 1 as a bright front headlight.',
-      'Plug the Me Sound Sensor into Port 2 (you can mount it on the back or side!).',
-      'Plug the LEFT Me Light Sensor into Port 3 (angled slightly forward-left on the front bracket).',
-      'Plug the RIGHT Me Light Sensor into Port 4 (angled slightly forward-right on the front bracket).',
-      'Click "Apply This Configuration", then open Floor Games → Torch-Chaser Live Game and shine a torch left or right!',
+      'Plug the Me RGB LED (4-LED strip, yellow tag) into Port 1 as a bright front headlight.',
+      'Plug Me Ultrasonic Sensor into Port 2 (or leave Port 2 free — Sound Sensor is unplugged because Ports 3 & 4 are mCore’s only two analog ports!).',
+      'Plug the LEFT Me Light Sensor (black tag) into Port 3 (angled slightly forward-left).',
+      'Plug the RIGHT Me Light Sensor (black tag) into Port 4 (angled slightly forward-right).',
+      'Click "Apply This Configuration", then open Floor Games → Firefly Torch-Chaser Arena!',
     ],
     ports: {
-      ultrasonicPort: 0,
+      ultrasonicPort: 2,
       linePort: 0,
       lightPort: 3,
       lightRightPort: 4,
-      soundPort: 2,
+      soundPort: 0,
       extLedPort: 1,
     },
   },
@@ -149,27 +149,27 @@ export const SENSOR_CONFIG_PRESETS: SensorConfigPreset[] = [
     icon: '🦂',
     bestFor: 'Quest 7.2 (Enid’s Cheeky Clap-Scorpion) & obstacle-dodging clap games',
     description:
-      'Official Makeblock Scorpion wiring: glowing RGB tail on Port 1, Sound Sensor on Port 2, Ultrasonic eyes on Port 3, and External Light Sensor on Port 4.',
+      'Scorpion wiring matched to mCore analog ports: RGB tail on Port 1, Ultrasonic eyes on Port 2, Sound Sensor on Port 3 ⚫, and External Light Sensor on Port 4 ⚫.',
     partsNeeded: [
-      'Me RGB LED (mounted on the curved scorpion tail)',
-      'Me Sound Sensor (clap ears)',
-      'Me Ultrasonic Sensor (front scorpion eyes)',
-      'External Me Light Sensor (rear/top light detector)',
+      'Me RGB LED (Yellow tag → Port 1, curved scorpion tail)',
+      'Me Ultrasonic Sensor (Yellow tag → Port 2, front scorpion eyes)',
+      'Me Sound Sensor (Black tag → Port 3 ⚫, clap ears)',
+      'External Me Light Sensor (Black tag → Port 4 ⚫)',
     ],
     steps: [
       'Switch mBot power OFF.',
-      'Plug the Me RGB LED (glowing tail) into Port 1.',
-      'Unplug the Line Follower from Port 2 and plug the Me Sound Sensor into Port 2.',
-      'Plug the Me Ultrasonic Sensor into Port 3 at the front.',
-      'Plug the External Me Light Sensor into Port 4.',
-      'Click "Apply This Configuration" — Line Follower polling is automatically paused so Port 2 belongs solely to the Sound Sensor!',
+      'Plug the Me RGB LED (glowing tail, yellow tag) into Port 1.',
+      'Plug the Me Ultrasonic Sensor (yellow tag) into Port 2.',
+      'Plug the Me Sound Sensor (black tag) into Analog Port 3.',
+      'Plug the External Me Light Sensor (black tag) into Analog Port 4.',
+      'Click "Apply This Configuration" — both Black-tag analog sensors are now on Ports 3 & 4!',
     ],
     ports: {
-      ultrasonicPort: 3,
+      ultrasonicPort: 2,
       linePort: 0,
       lightPort: 4,
       lightRightPort: 0,
-      soundPort: 2,
+      soundPort: 3,
       extLedPort: 1,
     },
   },
@@ -252,6 +252,33 @@ export function findPortConflicts(cal: MbotCalibration): PortConflict[] {
     }
   }
   return conflicts.sort((a, b) => a.port - b.port);
+}
+
+/**
+ * On Makeblock mCore (mBot v1 ATmega328P):
+ * - Ports 1 & 2 are digital-only (D11/D12 and D9/D10) -> CANNOT read Black-tag analog sensors!
+ * - Ports 3 & 4 have analog ADC pins (A2/A3 and A0/A1) -> REQUIRED for external Me Light & Me Sound sensors!
+ * - Port 6 is the built-in Onboard Light Sensor (A6).
+ */
+export function findAnalogPortWarnings(cal: MbotCalibration): string[] {
+  const warnings: string[] = [];
+  if (cal.lightPort === 1 || cal.lightPort === 2) {
+    warnings.push(
+      `External Light Sensor is on Port ${cal.lightPort} (digital-only) — move it to Analog Port 3, Port 4, or Onboard Port 6!`
+    );
+  }
+  if (cal.lightRightPort === 1 || cal.lightRightPort === 2) {
+    warnings.push(
+      `Right Light Sensor is on Port ${cal.lightRightPort} (digital-only) — move it to Analog Port 3 or Port 4!`
+    );
+  }
+  const sp = cal.soundPort ?? 4;
+  if (sp === 1 || sp === 2) {
+    warnings.push(
+      `Sound Sensor is on Port ${sp} (digital-only) — move it to Analog Port 3 or Port 4!`
+    );
+  }
+  return warnings;
 }
 
 export function computeDualLightSteer(

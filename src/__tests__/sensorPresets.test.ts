@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeDualLightSteer,
+  findAnalogPortWarnings,
   findPortConflicts,
   matchSensorPresetId,
   SENSOR_CONFIG_PRESETS,
@@ -32,8 +33,17 @@ describe('Sensor Wiring Presets & Port Conflict Detection', () => {
       expect(preset.partsNeeded.length).toBeGreaterThanOrEqual(2);
       const cal: MbotCalibration = { ...BASE_CAL, ...preset.ports };
       expect(findPortConflicts(cal), `${preset.id} should have no port conflicts`).toEqual([]);
+      expect(
+        findAnalogPortWarnings(cal),
+        `${preset.id} must only put Light/Sound analog sensors on Port 3, 4, or 6`
+      ).toEqual([]);
       expect(matchSensorPresetId(cal)).toBe(preset.id);
     }
+  });
+
+  it('flags analog sensors assigned to digital-only Ports 1 or 2', () => {
+    const bad: MbotCalibration = { ...BASE_CAL, lightPort: 1, soundPort: 2 };
+    expect(findAnalogPortWarnings(bad)).toHaveLength(2);
   });
 
   it('detects when two sensors are assigned to the same RJ25 port', () => {

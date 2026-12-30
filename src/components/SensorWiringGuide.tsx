@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Plug } from 'lucide-react';
 import {
+  findAnalogPortWarnings,
   findPortConflicts,
   matchSensorPresetId,
   SENSOR_CONFIG_PRESETS,
@@ -91,6 +92,7 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
 
   const isSelectedApplied = activePresetId === selectedPreset.id;
   const conflicts = findPortConflicts(calibration);
+  const analogWarnings = findAnalogPortWarnings(calibration);
 
   const displayPorts = isSelectedApplied
     ? {
@@ -135,6 +137,17 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Warning if Black-tag analog Light/Sound sensor is plugged into digital-only Port 1 or 2 */}
+      {analogWarnings.length > 0 && (
+        <div className="rounded-2xl bg-[#fff7ed] border-2 border-[#fb923c] p-3 text-xs font-bold text-[#9a3412] flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#ea580c]" />
+          <div>
+            <strong>Hardware Port Rule (mCore Analog Ports ⚫):</strong>{' '}
+            {analogWarnings.join(' ')}
+          </div>
+        </div>
+      )}
+
       {/* Port conflict banner if user manually set two sensors to the same RJ25 port */}
       {conflicts.length > 0 && (
         <div className="rounded-2xl bg-[#fff1f2] border-2 border-[#fda4af] p-3 text-xs font-bold text-[#be123c] flex items-start gap-2">
@@ -329,13 +342,23 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
                 />
                 <text
                   x={plugX + 14}
-                  y={boardY + 4}
+                  y={boardY + 1}
                   textAnchor="middle"
-                  fontSize="9.5"
+                  fontSize="9"
                   fontWeight="900"
                   fill="#f8fafc"
                 >
                   P{port}
+                </text>
+                <text
+                  x={plugX + 14}
+                  y={boardY + 10}
+                  textAnchor="middle"
+                  fontSize="6.5"
+                  fontWeight="800"
+                  fill={port >= 3 ? '#fde047' : '#94a3b8'}
+                >
+                  {port >= 3 ? 'ANA⚫' : 'DIG'}
                 </text>
 
                 {/* RJ25 Cable */}
