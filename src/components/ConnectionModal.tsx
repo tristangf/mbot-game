@@ -3,7 +3,8 @@ import { Bluetooth, CheckCircle2, Download, Plug, Settings, Upload, Usb, Volume2
 import { MbotHardwareDriver } from '../lib/mbotHardware';
 import { listEnglishVoices, speakUkAloud } from '../lib/soundAndSpeech';
 import { SensorWiringGuide } from './SensorWiringGuide';
-import type { ConnectionMode, MbotCalibration, UserProgress } from '../types';
+import { SensorTunerPanel } from './SensorTunerPanel';
+import type { ConnectionMode, LiveBotState, MbotCalibration, UserProgress } from '../types';
 
 interface ConnectionModalProps {
   isOpen: boolean;
@@ -13,6 +14,7 @@ interface ConnectionModalProps {
   hardware: MbotHardwareDriver;
   connectionMode: ConnectionMode;
   deviceLabel: string;
+  botState: LiveBotState;
   calibration: MbotCalibration;
   onUpdateCalibration: (patch: Partial<MbotCalibration>) => void;
   progress: UserProgress;
@@ -27,6 +29,7 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
   hardware,
   connectionMode,
   deviceLabel,
+  botState,
   calibration,
   onUpdateCalibration,
   progress,
@@ -336,6 +339,16 @@ export const ConnectionModal: React.FC<ConnectionModalProps> = ({
                 <p className="text-[11px] text-[#6d7891]">
                   Smooth floors turn faster than thick carpet! Lower this if mBot turns past 90°, or raise it if it turns too little—every &ldquo;~90°&rdquo; turn block automatically uses this time on your real mBot.
                 </p>
+              </div>
+
+              <div className="pt-2 border-t border-[#ebe2d8]">
+                <SensorTunerPanel
+                  calibration={calibration}
+                  botState={botState}
+                  isConnectedHardware={connectionMode !== 'disconnected'}
+                  onUpdateCalibration={onUpdateCalibration}
+                  compact
+                />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-[#ebe2d8]">

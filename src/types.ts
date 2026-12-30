@@ -33,6 +33,9 @@ export interface MbotCalibration {
   lightRightPort?: number; // 0 = none, 1..4 = external Right Light Sensor (Dual Light-Chaser)
   soundPort?: number;     // default 4 (Light & Sound add-on Me Sound Sensor)
   extLedPort?: number;    // 0 = none, 1..4 = external Me RGB LED module port
+  soundThreshold?: number;        // 50..800 loudness trigger level (default 220)
+  lightThreshold?: number;        // 80..900 dark/bright cutoff (default 380)
+  ultrasonicThresholdCm?: number; // 8..60 cm "near" default distance (default 20)
   simAudio: boolean;
   voiceEnabled: boolean;
   preferredVoiceName?: string;
@@ -93,6 +96,7 @@ export type BlockKind =
   | 'repeat'
   | 'driveUntil'
   | 'waitUntil'
+  | 'waitWord'
   | 'ifSensor';
 
 export type MoveDirection = 'forward' | 'backward';
@@ -126,7 +130,13 @@ export type SensorCondition =
   | 'loudSound'
   | 'quietRoom';
 
-export type StartTrigger = 'runClick' | SensorCondition;
+export type StartTrigger = 'runClick' | 'spokenWord' | SensorCondition;
+
+export interface SensorThresholds {
+  soundThreshold: number;
+  lightThreshold: number;
+  ultrasonicThresholdCm: number;
+}
 
 export interface BlockItem {
   id: string;
@@ -149,7 +159,14 @@ export interface BlockItem {
   repeatCount?: number;
   condition?: SensorCondition;
   distanceThresholdCm?: number;
+  triggerWord?: string;
   children?: BlockItem[];
+}
+
+export interface MissionStepCheck {
+  id: string;
+  label: string;
+  check: (summary: MissionCheckSummary) => boolean;
 }
 
 export interface MissionCheckSummary {
@@ -165,6 +182,7 @@ export interface MissionCheckSummary {
   maxRepeatCount: number;
   usedNestedLoop: boolean;
   usedSensorCondition: Set<SensorCondition>;
+  wordsTriggered: Set<string>;
   distanceTravelledCm: number;
   totalTurnDegrees: number;
   stoppedNearToy: boolean;
@@ -184,6 +202,11 @@ export interface Mission {
   isMusicQuest?: boolean;
   isBugBuster?: boolean;
   sheetMusicGuide?: Array<{ note: string; label: string; color: string }>;
+  conceptLabel?: string;
+  learnFact?: string;
+  checklist?: MissionStepCheck[];
+  defaultStartTrigger?: StartTrigger;
+  defaultStartWord?: string;
   story: string;
   goalText: string;
   floorTip: string; // Real-world living room challenge with her toys & mBot!

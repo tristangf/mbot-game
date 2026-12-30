@@ -18,12 +18,21 @@ import {
   Undo2,
   Volume2,
 } from 'lucide-react';
-import { BUG_BUSTER_MISSIONS, cloneBlocks, getMissionCollectibles, makeBlockId, MISSIONS, TOY_FRIENDS } from '../data/curriculum';
+import {
+  BUG_BUSTER_MISSIONS,
+  cloneBlocks,
+  getMissionCollectibles,
+  getMissionEducation,
+  makeBlockId,
+  MISSIONS,
+  TOY_FRIENDS,
+} from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
 import {
   computeGhostPath,
   computeMissionStars,
   computeVirtualSensors,
+  DEFAULT_SENSOR_THRESHOLDS,
   executeBlockProgram,
   LED_PALETTE,
 } from '../lib/programRunner';
@@ -34,6 +43,7 @@ import {
   SFX_SEQUENCES,
   speakUkAloud,
 } from '../lib/soundAndSpeech';
+import { DEFAULT_VOICE_WORDS, matchSpokenWord } from '../lib/voiceCommands';
 import type {
   ArenaToyProp,
   BlockItem,
@@ -42,6 +52,7 @@ import type {
   LiveBotState,
   MbotCalibration,
   Mission,
+  MissionCheckSummary,
   MoveDirection,
   SavedInvention,
   SensorCondition,
@@ -51,13 +62,34 @@ import type {
   StartTrigger,
   TurnDirection,
 } from '../types';
+import { SensorTunerPanel } from './SensorTunerPanel';
 import { VirtualArena } from './VirtualArena';
+
+interface SpeechRecResultLike {
+  0: { transcript: string };
+}
+interface SpeechRecEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecResultLike>;
+}
+interface SpeechRecInstance {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: SpeechRecEventLike) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+type SpeechRecCtor = new () => SpeechRecInstance;
 
 interface MissionStudioProps {
   mission: Mission | null; // null = Free-Build Sandbox Studio!
   initialBlocks?: BlockItem[];
   completedMissionIds: string[];
   calibration: MbotCalibration;
+  onUpdateCalibration: (patch: Partial<MbotCalibration>) => void;
   hardware: MbotHardwareDriver;
   connectionMode: ConnectionMode;
   botState: LiveBotState;
@@ -77,6 +109,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
   initialBlocks,
   completedMissionIds,
   calibration,
+  onUpdateCalibration,
   hardware,
   connectionMode,
   botState,
@@ -112,7 +145,11 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
   );
 
   const [paletteTab, setPaletteTab] = useState<PaletteTab>(() =>
-    mission?.isMusicQuest ? 'sound' : 'move'
+    mission?.worldId === 7 || mission?.worldId === 8
+      ? 'sensor'
+      : mission?.isMusicQuest
+        ? 'sound'
+        : 'move'
   );
   // null = add to top-level program; string = add inside container block with that ID
   const [targetContainerId, setTargetContainerId] = useState<string | null>(null);
@@ -145,8 +182,18 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
   } | null>(null);
   const [saveName, setSaveName] = useState('');
   const [showSaveBox, setShowSaveBox] = useState(false);
-  const [startTrigger, setStartTrigger] = useState<StartTrigger>('runClick');
+  const [startTrigger, setStartTrigger] = useState<StartTrigger>(
+    () => mission?.defaultStartTrigger || 'runClick'
+  );
+  const [startWord, setStartWord] = useState<string>(() => mission?.defaultStartWord || 'go');
   const [waitingForSensor, setWaitingForSensor] = useState<SensorCondition | null>(null);
+  const [waitingForWord, setWaitingForWord] = useState<string | null>(null);
+  const [heardWordText, setHeardWordText] = useState<string>('');
+  const [showSensorTuner, setShowSensorTuner] = useState(false);
+  const [lastSummary, setLastSummary] = useState<MissionCheckSummary | null>(null);
+  const wordSimResolveRef = useRef<(() => void) | null>(null);
+
+  const missionEducation = mission ? getMissionEducation(mission) : null;
 
   const collectibles = getMissionCollectibles(mission);
   const ghostPath = computeGhostPath(
@@ -363,6 +410,88 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     await hardware.stopAll();
   };
 
+  const waitForSpokenWord = (targetWord: string, signal: AbortSignal): Promise<void> => {
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new Error('ABORTED'));
+        return;
+      }
+      setHeardWordText('');
+      let settled = false;
+      let rec: SpeechRecInstance | null = null;
+
+      const cleanup = () => {
+        wordSimResolveRef.current = null;
+        signal.removeEventListener('abort', onAbort);
+        if (rec) {
+          try {
+            rec.onend = null;
+            rec.stop();
+          } catch {
+            // ignore
+          }
+          rec = null;
+        }
+      };
+
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve();
+      };
+
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('ABORTED'));
+      };
+
+      signal.addEventListener('abort', onAbort, { once: true });
+      wordSimResolveRef.current = finish;
+
+      const w = window as unknown as {
+        SpeechRecognition?: SpeechRecCtor;
+        webkitSpeechRecognition?: SpeechRecCtor;
+      };
+      const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+      if (Ctor) {
+        try {
+          const instance = new Ctor();
+          instance.lang = 'en-GB';
+          instance.continuous = true;
+          instance.interimResults = true;
+          instance.onresult = (event) => {
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const phrase = event.results[i]?.[0]?.transcript?.trim();
+              if (phrase) {
+                setHeardWordText(phrase);
+                if (matchSpokenWord(phrase, targetWord)) {
+                  finish();
+                  return;
+                }
+              }
+            }
+          };
+          instance.onend = () => {
+            if (!settled && !signal.aborted) {
+              try {
+                instance.start();
+              } catch {
+                // ignore restart race
+              }
+            }
+          };
+          rec = instance;
+          instance.start();
+        } catch {
+          // Fallback: user can still tap Simulate Saying button!
+        }
+      }
+    });
+  };
+
   const handleRun = async (wantRealHardware: boolean) => {
     if (wantRealHardware && connectionMode === 'disconnected') {
       onOpenConnectModal();
@@ -394,6 +523,16 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
       const summary = await executeBlockProgram({
         blocks,
         startTrigger,
+        startWord,
+        thresholds: {
+          soundThreshold:
+            calibration.soundThreshold ?? DEFAULT_SENSOR_THRESHOLDS.soundThreshold,
+          lightThreshold:
+            calibration.lightThreshold ?? DEFAULT_SENSOR_THRESHOLDS.lightThreshold,
+          ultrasonicThresholdCm:
+            calibration.ultrasonicThresholdCm ??
+            DEFAULT_SENSOR_THRESHOLDS.ultrasonicThresholdCm,
+        },
         runOnHardware: wantRealHardware,
         hardware,
         simAudio: calibration.simAudio,
@@ -407,8 +546,14 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
         getArenaEnv: () => envRef.current,
         onHighlightBlock: setActiveBlockId,
         onWaitingForSensor: setWaitingForSensor,
+        onWaitingForWord: setWaitingForWord,
+        waitForSpokenWord,
         abortSignal: controller.signal,
       });
+
+      if (!controller.signal.aborted) {
+        setLastSummary(summary);
+      }
 
       if (!controller.signal.aborted && mission) {
         const result = mission.evaluate(summary);
@@ -486,8 +631,13 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
     if (block.kind === 'note' || block.kind === 'song' || block.kind === 'sfx')
       bgClass = 'bg-[#ffe9f0] border-[#f9a8c0]';
     if (block.kind === 'wait' || block.kind === 'repeat') bgClass = 'bg-[#fff4db] border-[#f8cc71]';
-    if (block.kind === 'driveUntil' || block.kind === 'waitUntil' || block.kind === 'ifSensor')
+    if (
+      block.kind === 'driveUntil' ||
+      block.kind === 'waitUntil' ||
+      block.kind === 'ifSensor'
+    )
       bgClass = 'bg-[#e3faf3] border-[#7ad7ba]';
+    if (block.kind === 'waitWord') bgClass = 'bg-[#fff1f2] border-[#fda4af]';
 
     return (
       <div
@@ -739,6 +889,40 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   {[2, 3, 4, 5, 6, 8].map((n) => (
                     <option key={n} value={String(n)}>
                       {n} times
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            {block.kind === 'waitWord' && (
+              <>
+                <span>🗣️</span>
+                <span>Wait Until I Say</span>
+                <input
+                  type="text"
+                  aria-label="Spoken trigger word"
+                  value={block.triggerWord ?? 'go'}
+                  onChange={(e) =>
+                    updateBlockById(block.id, { triggerWord: e.target.value })
+                  }
+                  placeholder="go"
+                  className="w-24 bg-white rounded-xl px-2 py-1 border border-[#fda4af] text-xs font-black text-[#9f1239]"
+                />
+                <select
+                  aria-label="Quick word presets"
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      updateBlockById(block.id, { triggerWord: e.target.value });
+                    }
+                  }}
+                  className="bg-white rounded-xl px-1.5 py-1 border border-[#fda4af] text-[11px] font-bold text-[#6d7891]"
+                >
+                  <option value="">✨ Words...</option>
+                  {DEFAULT_VOICE_WORDS.map((w) => (
+                    <option key={w} value={w}>
+                      &ldquo;{w}&rdquo;
                     </option>
                   ))}
                 </select>
@@ -1062,6 +1246,39 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                     🧸 Real Floor Idea: {mission.floorTip}
                   </span>
                 </div>
+
+                {/* KS2 Educational Discovery + Live Multi-Step Engineering Checklist */}
+                {missionEducation && (
+                  <div className="mt-1 rounded-2xl bg-white/92 border border-[#dfd5c9] p-3 flex flex-col gap-2">
+                    <div className="flex items-start gap-2 text-xs flex-wrap sm:flex-nowrap">
+                      <span className="px-2 py-0.5 rounded-lg bg-[#f3f0ff] text-[#5643c7] font-black shrink-0">
+                        🧠 {missionEducation.conceptLabel}
+                      </span>
+                      <span className="text-[#475569] font-bold leading-snug">
+                        {missionEducation.learnFact}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#f1ece6]">
+                      {missionEducation.steps.map((step) => {
+                        const done = lastSummary ? step.check(lastSummary) : false;
+                        return (
+                          <span
+                            key={step.id}
+                            className={`px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition flex items-center gap-1 ${
+                              done
+                                ? 'bg-[#e6faf3] border-[#34d399] text-[#065f46]'
+                                : 'bg-[#fbf8f4] border-[#e5dcd2] text-[#475569]'
+                            }`}
+                          >
+                            <span>{done ? '✅' : '⬜'}</span>
+                            <span>{step.label}</span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1181,7 +1398,7 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                 { id: 'light', label: '🌈 Lights', activeBg: 'bg-[#7c68d8] text-white' },
                 { id: 'sound', label: '🎵 Sounds', activeBg: 'bg-[#f46b87] text-white' },
                 { id: 'loop', label: '🔁 Loops & Wait', activeBg: 'bg-[#f59e0b] text-white' },
-                { id: 'sensor', label: '👀 Smart Sensors', activeBg: 'bg-[#14b8a6] text-white' },
+                { id: 'sensor', label: '👀 Sensors & Voice', activeBg: 'bg-[#14b8a6] text-white' },
               ] as const
             ).map((tab) => (
               <button
@@ -1572,6 +1789,19 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   onClick={() =>
                     insertBlock({
                       id: makeBlockId(),
+                      kind: 'waitWord',
+                      triggerWord: 'go',
+                    })
+                  }
+                  className="px-3 py-2 rounded-xl bg-[#fff1f2] border-2 border-[#fb7185] text-xs font-extrabold text-[#9f1239] hover:scale-[1.02] transition"
+                >
+                  ➕ 🗣️ Wait Until I Say Word...
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    insertBlock({
+                      id: makeBlockId(),
                       kind: 'waitUntil',
                       condition: 'loudSound',
                     })
@@ -1615,6 +1845,9 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                 <option value="runClick" className="text-[#25304a] bg-white">
                   🚩 When Run Clicked
                 </option>
+                <option value="spokenWord" className="text-[#25304a] bg-white">
+                  🗣️ Start When I Say Word!
+                </option>
                 <option value="loudSound" className="text-[#25304a] bg-white">
                   👏 Start When Loud Clap!
                 </option>
@@ -1634,6 +1867,17 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                   🤫 Start When Quiet Room
                 </option>
               </select>
+              {startTrigger === 'spokenWord' && (
+                <input
+                  type="text"
+                  aria-label="Magic start word"
+                  value={startWord}
+                  disabled={isRunning}
+                  onChange={(e) => setStartWord(e.target.value)}
+                  placeholder="go"
+                  className="w-24 px-2.5 py-1 rounded-xl border-2 border-[#fb7185] bg-[#fff1f2] text-xs font-black text-[#9f1239]"
+                />
+              )}
               {targetContainerId && (
                 <button
                   type="button"
@@ -1709,6 +1953,29 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
                 className="px-3.5 py-1.5 rounded-xl bg-[#7c68d8] text-white text-xs font-extrabold"
               >
                 💾 Save to Clubhouse!
+              </button>
+            </div>
+          )}
+
+          {/* Live Armed Spoken-Word Waiting Banner (Real Mic + 1-Tap Simulate Test!) */}
+          {waitingForWord && (
+            <div className="rounded-2xl bg-[#fff1f2] border-2 border-[#f43f5e] px-3.5 py-2.5 text-xs font-black text-[#9f1239] flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex flex-col gap-0.5">
+                <span className="animate-pulse">
+                  🎙️ Listening on Mic! Say the magic word: &ldquo;{waitingForWord}&rdquo;
+                </span>
+                {heardWordText && (
+                  <span className="text-[11px] font-bold text-[#5643c7]">
+                    👂 Heard: &ldquo;{heardWordText}&rdquo;
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => wordSimResolveRef.current?.()}
+                className="px-3 py-1.5 rounded-xl bg-[#f43f5e] hover:bg-[#e11d48] text-white font-black text-xs shadow-xs"
+              >
+                🗣️ Tap to Simulate Saying &ldquo;{waitingForWord}&rdquo;
               </button>
             </div>
           )}
@@ -1804,8 +2071,8 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
           </div>
         </div>
 
-        {/* Right: Sticky 2D Virtual Arena (5 cols) */}
-        <div className="lg:col-span-5 lg:sticky lg:top-4 self-start">
+        {/* Right: Sticky 2D Virtual Arena + Live Sensor Sensitivity Tuner (5 cols) */}
+        <div className="lg:col-span-5 lg:sticky lg:top-4 self-start flex flex-col gap-3">
           <VirtualArena
             botState={botState}
             calibration={calibration}
@@ -1821,11 +2088,21 @@ export const MissionStudio: React.FC<MissionStudioProps> = ({
               setCollectedIds([]);
               resetArenaPose();
             }}
+            onToggleSensorTuner={() => setShowSensorTuner((s) => !s)}
             isConnectedHardware={connectionMode !== 'disconnected'}
             collectibles={collectibles}
             collectedIds={collectedIds}
             ghostPath={ghostPath}
           />
+          {showSensorTuner && (
+            <SensorTunerPanel
+              calibration={calibration}
+              botState={botState}
+              isConnectedHardware={connectionMode !== 'disconnected'}
+              onUpdateCalibration={onUpdateCalibration}
+              compact
+            />
+          )}
         </div>
       </div>
     </div>

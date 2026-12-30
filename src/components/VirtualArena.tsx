@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { RotateCcw, Sun, Moon } from 'lucide-react';
+import { RotateCcw, SlidersHorizontal, Sun, Moon } from 'lucide-react';
 import { TOY_FRIENDS } from '../data/curriculum';
+import { DEFAULT_SENSOR_THRESHOLDS } from '../lib/programRunner';
 import type { ArenaCollectible, ArenaToyProp, LiveBotState, MbotCalibration, ToyFriendId } from '../types';
 
 interface VirtualArenaProps {
@@ -15,6 +16,7 @@ interface VirtualArenaProps {
   roomLoud?: boolean;
   onToggleRoomLoud?: () => void;
   onResetArena: () => void;
+  onToggleSensorTuner?: () => void;
   isConnectedHardware: boolean;
   collectibles?: ArenaCollectible[];
   collectedIds?: string[];
@@ -33,6 +35,7 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
   roomLoud = false,
   onToggleRoomLoud,
   onResetArena,
+  onToggleSensorTuner,
   isConnectedHardware,
   collectibles = [],
   collectedIds = [],
@@ -40,6 +43,11 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [draggingIdx, setDraggingIdx] = useState<number | null>(null);
+
+  const soundThreshold = calibration.soundThreshold ?? DEFAULT_SENSOR_THRESHOLDS.soundThreshold;
+  const lightThreshold = calibration.lightThreshold ?? DEFAULT_SENSOR_THRESHOLDS.lightThreshold;
+  const ultrasonicThresholdCm =
+    calibration.ultrasonicThresholdCm ?? DEFAULT_SENSOR_THRESHOLDS.ultrasonicThresholdCm;
 
   const clientToSvgCoords = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
@@ -395,8 +403,8 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
             {/* Ultrasonic Sonar Cone */}
             <polygon
               points={`16,0 ${16 + sonarLengthPx},${-sonarLengthPx * 0.24} ${16 + sonarLengthPx},${sonarLengthPx * 0.24}`}
-              fill={botState.ultrasonicCm <= 22 ? 'rgba(244, 107, 135, 0.24)' : 'rgba(45, 212, 191, 0.20)'}
-              stroke={botState.ultrasonicCm <= 22 ? '#f46b87' : '#2dd4bf'}
+              fill={botState.ultrasonicCm <= ultrasonicThresholdCm ? 'rgba(244, 107, 135, 0.24)' : 'rgba(45, 212, 191, 0.20)'}
+              stroke={botState.ultrasonicCm <= ultrasonicThresholdCm ? '#f46b87' : '#2dd4bf'}
               strokeWidth="1"
               strokeDasharray="3 3"
             />
@@ -490,7 +498,7 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
           <div className="flex items-center gap-3 flex-wrap">
             <span
               className={`px-2 py-0.5 rounded-full ${
-                botState.ultrasonicCm <= 22
+                botState.ultrasonicCm <= ultrasonicThresholdCm
                   ? 'bg-[#ffe4ea] text-[#d94867]'
                   : 'bg-[#e6faf3] text-[#158062]'
               }`}
@@ -508,21 +516,34 @@ export const VirtualArena: React.FC<VirtualArenaProps> = ({
                     : 'Right Black'}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-[#fff6db] text-[#9c6500]">
-              💡 Light: {botState.lightLevel < 380 ? 'Dark' : 'Bright'} ({botState.lightLevel})
+              💡 Light: {botState.lightLevel < lightThreshold ? 'Dark' : 'Bright'} ({botState.lightLevel})
             </span>
             <span
               className={`px-2 py-0.5 rounded-full ${
-                botState.soundLevel >= 360
+                botState.soundLevel >= soundThreshold
                   ? 'bg-[#ffe4ea] text-[#be123c]'
                   : 'bg-[#ede9fe] text-[#5b21b6]'
               }`}
             >
-              🎤 Sound: {botState.soundLevel >= 360 ? 'Loud!' : 'Quiet'} ({botState.soundLevel})
+              🎤 Sound: {botState.soundLevel >= soundThreshold ? 'Loud!' : 'Quiet'} ({botState.soundLevel})
             </span>
           </div>
-          <span className="text-[11px] text-[#6d7891]">
-            {isConnectedHardware ? '🟢 Live mBot Sensors' : '🟣 Virtual Sensors'}
-          </span>
+          <div className="flex items-center gap-2">
+            {onToggleSensorTuner && (
+              <button
+                type="button"
+                onClick={onToggleSensorTuner}
+                className="px-2 py-0.5 rounded-full bg-white border border-[#c4b5fd] text-[#5643c7] hover:bg-[#f3f0ff] text-[11px] font-black flex items-center gap-1"
+                title="Adjust Sound, Light, and Ultrasonic sensor sensitivity"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                Tune Sensors
+              </button>
+            )}
+            <span className="text-[11px] text-[#6d7891]">
+              {isConnectedHardware ? '🟢 Live mBot Sensors' : '🟣 Virtual Sensors'}
+            </span>
+          </div>
         </div>
       </div>
 

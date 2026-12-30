@@ -286,4 +286,62 @@ describe('Block Program Runner & 3-Star Mastery', () => {
       Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true });
     }
   });
+
+  it('respects custom soundThreshold & lightThreshold and executes spoken word triggers', async () => {
+    const origSetTimeout = globalThis.setTimeout;
+    const fastWindow = {
+      setTimeout: (fn: () => void) => origSetTimeout(fn, 0),
+      clearTimeout: (id: number) => globalThis.clearTimeout(id),
+    };
+    Object.defineProperty(globalThis, 'window', { value: fastWindow, configurable: true });
+
+    try {
+      const hw = new MbotHardwareDriver(TEST_CAL);
+      // Quiet sound level is 75 in virtual mode; lowering soundThreshold to 60 should trigger loudSound!
+      let state = makeBotState(120, 160, 0);
+      const heardWords: string[] = [];
+
+      const summary = await executeBlockProgram({
+        blocks: [
+          {
+            id: 'if-soft-clap',
+            kind: 'ifSensor',
+            condition: 'loudSound',
+            children: [{ id: 'l-gold', kind: 'led', ledSide: 'both', colorHex: '#facc15' }],
+          },
+          { id: 'w-spin', kind: 'waitWord', triggerWord: 'spin' },
+          { id: 'l-pink', kind: 'led', ledSide: 'both', colorHex: '#f46b87' },
+        ],
+        startTrigger: 'spokenWord',
+        startWord: 'go',
+        thresholds: { soundThreshold: 60, lightThreshold: 500, ultrasonicThresholdCm: 25 },
+        runOnHardware: false,
+        hardware: hw,
+        simAudio: false,
+        getState: () => state,
+        updateState: (u) => {
+          state = u(state);
+        },
+        getArenaEnv: () => ({
+          toyProps: [],
+          trackMode: 'none',
+          roomDark: false,
+          roomLoud: false, // virtual soundLevel = 75, which is >= custom threshold 60!
+        }),
+        onHighlightBlock: () => {},
+        waitForSpokenWord: async (word) => {
+          heardWords.push(word);
+        },
+        abortSignal: new AbortController().signal,
+      });
+
+      expect(heardWords).toEqual(['go', 'spin']);
+      expect(summary.wordsTriggered.has('go')).toBe(true);
+      expect(summary.wordsTriggered.has('spin')).toBe(true);
+      expect(summary.ledColorsUsed.has('#facc15')).toBe(true);
+      expect(summary.ledColorsUsed.has('#f46b87')).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, 'window', { value: undefined, configurable: true });
+    }
+  });
 });

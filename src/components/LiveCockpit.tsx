@@ -7,6 +7,7 @@ import {
   Circle,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Timer,
@@ -14,7 +15,8 @@ import {
 } from 'lucide-react';
 import { makeBlockId } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
-import { hexToRgb, LED_PALETTE, speedToPwm } from '../lib/programRunner';
+import { DEFAULT_SENSOR_THRESHOLDS, hexToRgb, LED_PALETTE, speedToPwm } from '../lib/programRunner';
+import { SensorTunerPanel } from './SensorTunerPanel';
 import {
   JUKEBOX_SONGS,
   NOTE_FREQUENCIES,
@@ -33,6 +35,7 @@ import type {
 
 interface LiveCockpitProps {
   calibration: MbotCalibration;
+  onUpdateCalibration: (patch: Partial<MbotCalibration>) => void;
   hardware: MbotHardwareDriver;
   connectionMode: ConnectionMode;
   botState: LiveBotState;
@@ -43,6 +46,7 @@ interface LiveCockpitProps {
 
 export const LiveCockpit: React.FC<LiveCockpitProps> = ({
   calibration,
+  onUpdateCalibration,
   hardware,
   connectionMode,
   botState,
@@ -50,6 +54,11 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
   onOpenConnectModal,
   onSendSongToStudio,
 }) => {
+  const [showTuner, setShowTuner] = useState(false);
+  const soundThreshold = calibration.soundThreshold ?? DEFAULT_SENSOR_THRESHOLDS.soundThreshold;
+  const lightThreshold = calibration.lightThreshold ?? DEFAULT_SENSOR_THRESHOLDS.lightThreshold;
+  const ultrasonicThresholdCm =
+    calibration.ultrasonicThresholdCm ?? DEFAULT_SENSOR_THRESHOLDS.ultrasonicThresholdCm;
   const [speed, setSpeed] = useState<SpeedPreset>('normal');
   const [activeDir, setActiveDir] = useState<string | null>(null);
   const [isRecordingSong, setIsRecordingSong] = useState(false);
@@ -372,14 +381,40 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
         <div className="lg:col-span-7 flex flex-col gap-4">
           {/* Live Sensors Trio */}
           <div className="bg-white rounded-3xl border-2 border-[#eee6dc] p-5 shadow-sm">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
               <h3 className="font-black text-base text-[#25304a]">📡 Live Robot Super-Senses</h3>
-              <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#e6faf3] text-[#158062]">
-                {connectionMode !== 'disconnected'
-                  ? '🟢 Reading Real mBot'
-                  : '🟣 Demo Mode (Connect mBot for live readings)'}
-              </span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setShowTuner((s) => !s)}
+                  className={`text-xs font-extrabold px-2.5 py-1 rounded-full border flex items-center gap-1 transition ${
+                    showTuner
+                      ? 'bg-[#7c68d8] text-white border-[#7c68d8]'
+                      : 'bg-[#f3f0ff] text-[#5643c7] border-[#c4b5fd] hover:bg-[#e5deff]'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  {showTuner ? 'Hide Sensitivity Tuner' : 'Tune Sensitivity'}
+                </button>
+                <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-[#e6faf3] text-[#158062]">
+                  {connectionMode !== 'disconnected'
+                    ? '🟢 Reading Real mBot'
+                    : '🟣 Demo Mode (Connect mBot for live readings)'}
+                </span>
+              </div>
             </div>
+
+            {showTuner && (
+              <div className="mb-3">
+                <SensorTunerPanel
+                  calibration={calibration}
+                  botState={botState}
+                  isConnectedHardware={connectionMode !== 'disconnected'}
+                  onUpdateCalibration={onUpdateCalibration}
+                  compact
+                />
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
               {/* Ultrasonic */}
@@ -391,7 +426,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
                 <div className="w-full h-2.5 bg-white rounded-full overflow-hidden mt-2 border border-[#b9ebe0]">
                   <div
                     className={`h-full transition-all ${
-                      botState.ultrasonicCm < 20 ? 'bg-[#f46b87]' : 'bg-[#14b8a6]'
+                      botState.ultrasonicCm <= ultrasonicThresholdCm ? 'bg-[#f46b87]' : 'bg-[#14b8a6]'
                     }`}
                     style={{
                       width: `${Math.min(100, (botState.ultrasonicCm / 150) * 100)}%`,
@@ -399,7 +434,9 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
                   />
                 </div>
                 <div className="text-[11px] font-bold text-[#6d7891] mt-1">
-                  {botState.ultrasonicCm < 20 ? '⚠️ Toy or wall close!' : 'Path ahead is clear'}
+                  {botState.ultrasonicCm <= ultrasonicThresholdCm
+                    ? `⚠️ Toy or wall close (≤${ultrasonicThresholdCm}cm)!`
+                    : `Path clear (trigger ≤${ultrasonicThresholdCm}cm)`}
                 </div>
               </div>
 
@@ -441,7 +478,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
               {/* Light Sensor & Button */}
               <div className="rounded-2xl bg-[#fff9e8] border border-[#f8df9c] p-3.5">
                 <div className="text-xs font-extrabold text-[#9a6700]">
-                  {botState.lightLevel < 380 ? '🌙 Dark Room' : '☀️ Bright Room'}
+                  {botState.lightLevel < lightThreshold ? '🌙 Dark Room' : '☀️ Bright Room'}
                 </div>
                 <div className="text-2xl font-black text-[#25304a] mt-1">
                   {botState.lightLevel}
@@ -455,14 +492,14 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
                   />
                 </div>
                 <div className="text-[11px] font-bold text-[#6d7891] mt-1">
-                  Top Button: {botState.buttonPressed ? '🟢 PRESSED!' : '⚪ Not pressed'}
+                  Dark &lt; {lightThreshold} · Btn: {botState.buttonPressed ? '🟢 ON' : '⚪ Off'}
                 </div>
               </div>
 
               {/* Sound Sensor */}
               <div className="rounded-2xl bg-[#f5f3ff] border border-[#ddd6fe] p-3.5">
                 <div className="text-xs font-extrabold text-[#5b21b6]">
-                  {botState.soundLevel >= 360 ? '👏 Loud / Clap!' : '🎤 Sound Sensor'}
+                  {botState.soundLevel >= soundThreshold ? '👏 Loud / Clap!' : '🎤 Sound Sensor'}
                 </div>
                 <div className="text-2xl font-black text-[#25304a] mt-1">
                   {botState.soundLevel}
@@ -470,7 +507,7 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
                 <div className="w-full h-2.5 bg-white rounded-full overflow-hidden mt-2 border border-[#ddd6fe]">
                   <div
                     className={`h-full transition-all ${
-                      botState.soundLevel >= 360 ? 'bg-[#f43f5e]' : 'bg-[#8b5cf6]'
+                      botState.soundLevel >= soundThreshold ? 'bg-[#f43f5e]' : 'bg-[#8b5cf6]'
                     }`}
                     style={{
                       width: `${Math.min(100, (botState.soundLevel / 1023) * 100)}%`,
@@ -478,7 +515,9 @@ export const LiveCockpit: React.FC<LiveCockpitProps> = ({
                   />
                 </div>
                 <div className="text-[11px] font-bold text-[#6d7891] mt-1">
-                  {botState.soundLevel >= 360 ? '🔊 Clap detected!' : '🤫 Quiet room'}
+                  {botState.soundLevel >= soundThreshold
+                    ? `🔊 Triggered (≥${soundThreshold})!`
+                    : `🤫 Quiet (triggers ≥${soundThreshold})`}
                 </div>
               </div>
             </div>

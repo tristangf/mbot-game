@@ -3,6 +3,7 @@ import type {
   BlockItem,
   FloorGameCard,
   Mission,
+  MissionStepCheck,
   StickerBadge,
   ToyFriend,
   ToyFriendId,
@@ -130,6 +131,15 @@ export const WORLDS: WorldDef[] = [
     host: 'chicky',
     badgeColor: '#c4b5fd',
     conceptTag: 'Light & Sound Add-On Pack',
+  },
+  {
+    id: 8,
+    title: 'Voice & Word AI Command Lab',
+    subtitle: 'Teach mBot to wake up, run traffic lights, dance & unlock vaults from spoken words!',
+    icon: '🎙️',
+    host: 'octy',
+    badgeColor: '#fda4af',
+    conceptTag: 'Voice AI & Multi-Step Events',
   },
 ];
 
@@ -1753,7 +1763,7 @@ export const MISSIONS: Mission[] = [
   },
 
   // =========================================================================
-  // WORLD 7: LIGHT & SOUND ADD-ON LAB (5 Missions)
+  // WORLD 7: LIGHT & SOUND ADD-ON LAB (5 Multi-Step Missions)
   // =========================================================================
   {
     id: 'w7-m1',
@@ -1762,13 +1772,34 @@ export const MISSIONS: Mission[] = [
     title: 'Clap-On Magic Desk Lamp!',
     host: 'chicky',
     starsReward: 15,
+    conceptLabel: 'KS2 Science: Sound Waves & Event Triggers',
+    learnFact:
+      'Sound travels as invisible vibrations through air! Your Me Sound Sensor measures how strong those vibrations are (0–1023) so mBot can wait patiently for your clap.',
+    defaultStartTrigger: 'loudSound',
+    checklist: [
+      {
+        id: 'clap',
+        label: 'Step 1: Listen for a Loud Clap (Start on Clap, Wait Until Clap, or If Clap)',
+        check: (s) => s.usedSensorCondition.has('loudSound'),
+      },
+      {
+        id: 'light',
+        label: 'Step 2: Switch on a glowing LED lamp colour',
+        check: (s) => s.ledColorsUsed.size >= 1,
+      },
+      {
+        id: 'chime',
+        label: 'Step 3: Play a sparkly welcome note or sound effect',
+        check: (s) => s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1,
+      },
+    ],
     story:
-      'Chicky plugged the Makeblock Sound Sensor into mBot to build a Magical Clap-On Desk Lamp! When you clap your hands in the dark Clubhouse, mBot lights up bright and plays a sparkly chime!',
+      'Chicky plugged the Makeblock Sound Sensor into mBot to build a Magical Clap-On Desk Lamp! Arm the sensor so mBot waits quietly in the dark, then lights up warm and chimes the instant you clap!',
     goalText:
-      'Use "If Loud Sound / Clap" to turn on mBot’s glowing LEDs and play a chime or note!',
+      'Step 1: Wait for a Loud Clap → Step 2: Light up mBot’s LEDs → Step 3: Play a sparkly chime!',
     floorTip:
-      'Plug your Me Sound Sensor into Port 4 (and optional 4-LED strip into Port 1 in Parent Corner). Clap near the microphone to light up your desk lamp!',
-    hint: 'Add Sensors → If Loud Sound / Clap, then drag a Glowing Light block and a Music Note or Sound Effect inside it! Toggle 👏 Clap! on the rug to test!',
+      'Tip: Click "Tune Sensors" under the rug if a normal clap doesn’t trigger yet — lower the Sound threshold to ~180!',
+    hint: 'Keep "👏 Start When Loud Clap!" selected at the top (or add 👂 Wait Until Clap), then snap a Glowing Light + a Note or Sound Effect!',
     arenaSetup: {
       startX: 150,
       startY: 160,
@@ -1778,14 +1809,7 @@ export const MISSIONS: Mission[] = [
       toyProps: [{ id: 'chicky', x: 265, y: 155 }],
     },
     starterBlocks: [
-      {
-        id: 'w7m1-if',
-        kind: 'ifSensor',
-        condition: 'loudSound',
-        children: [
-          { id: 'w7m1-led', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
-        ],
-      },
+      { id: 'w7m1-led', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
     ],
     evaluate: (s) => {
       const hasClap = s.usedSensorCondition.has('loudSound');
@@ -1795,8 +1819,8 @@ export const MISSIONS: Mission[] = [
       return {
         passed,
         feedback: passed
-          ? '👏✨ Clap-on magic! Chicky’s desk lamp is glowing warm and bright!'
-          : 'Make sure "If Loud Sound / Clap" turns on an LED light AND plays a happy note or sound effect!',
+          ? '👏✨ Clap-on magic! Chicky’s desk lamp waited for your clap and lit up bright!'
+          : 'Check your 3 steps: listen for a Loud Clap, switch on an LED colour, AND play a happy note or sound effect!',
       };
     },
   },
@@ -1807,13 +1831,38 @@ export const MISSIONS: Mission[] = [
     title: "Enid's Cheeky Clap-Scorpion!",
     host: 'enid',
     starsReward: 20,
+    conceptLabel: 'KS2 Computing: Input → Process → Multi-Output',
+    learnFact:
+      'Real robots follow an Input → Process → Output cycle: the microphone is the Input, your code decides what happens, and the motors, lights, and buzzer are the Outputs!',
+    checklist: [
+      {
+        id: 'clap',
+        label: 'Step 1: Wait for a Loud Clap (Wait Until Clap or If Clap)',
+        check: (s) => s.usedSensorCondition.has('loudSound'),
+      },
+      {
+        id: 'light',
+        label: 'Step 2: Flash glowing scorpion warning LEDs',
+        check: (s) => s.ledColorsUsed.size >= 1,
+      },
+      {
+        id: 'move',
+        label: 'Step 3: Leap into action (Drive forward/back or Spin!)',
+        check: (s) => s.distanceTravelledCm >= 12 || s.totalTurnDegrees >= 45,
+      },
+      {
+        id: 'sound',
+        label: 'Step 4: Play a cheeky scorpion beep or chirp!',
+        check: (s) => s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1,
+      },
+    ],
     story:
-      'Enid built the famous Makeblock Scorpion Robot with the Light & Sound Add-On Pack! Whenever someone claps loudly nearby, the Cheeky Scorpion flashes its glowing eyes, dashes or spins around, and lets out a playful beep!',
+      'Enid built the famous Makeblock Scorpion Robot with the Light & Sound Add-On Pack! Code a 4-step reaction: wait quietly for a clap, flash Fire Red eyes, dash or spin, and let out a cheeky beep!',
     goalText:
-      'Use "If Loud Sound / Clap" to flash a bright LED colour AND make mBot move or spin!',
+      'Step 1: Wait for Clap → Step 2: Flash LEDs → Step 3: Drive or Spin → Step 4: Play a cheeky sound!',
     floorTip:
-      'Set your real mBot on the floor with the Sound Sensor in Port 4, press Run on Real mBot, and clap to wake up the Cheeky Scorpion!',
-    hint: 'Put an LED Light block + a Move or Turn/Spin block inside "If Loud Sound / Clap" (try wrapping it in Repeat 3 so it keeps listening!).',
+      'Set your real mBot on the floor, press Run on Real mBot, and clap to wake up the Cheeky Scorpion!',
+    hint: 'After "👂 Wait Until Clap", add a glowing LED + a Drive or Spin block + a Sound Effect or Note!',
     arenaSetup: {
       startX: 120,
       startY: 160,
@@ -1822,32 +1871,20 @@ export const MISSIONS: Mission[] = [
       toyProps: [{ id: 'enid', x: 280, y: 165 }],
     },
     starterBlocks: [
-      {
-        id: 'w7m2-rep',
-        kind: 'repeat',
-        repeatCount: 2,
-        children: [
-          {
-            id: 'w7m2-if',
-            kind: 'ifSensor',
-            condition: 'loudSound',
-            children: [
-              { id: 'w7m2-led', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
-            ],
-          },
-        ],
-      },
+      { id: 'w7m2-wait', kind: 'waitUntil', condition: 'loudSound' },
+      { id: 'w7m2-led', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
     ],
     evaluate: (s) => {
       const hasClap = s.usedSensorCondition.has('loudSound');
       const hasMove = s.distanceTravelledCm >= 12 || s.totalTurnDegrees >= 45;
       const hasLight = s.ledColorsUsed.size >= 1;
-      const passed = hasClap && hasMove && hasLight;
+      const hasSound = s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1;
+      const passed = hasClap && hasMove && hasLight && hasSound;
       return {
         passed,
         feedback: passed
-          ? '🦂⚡ Snap-snap! Enid’s Cheeky Clap-Scorpion leapt into action!'
-          : 'Put a glowing LED AND a Drive or Spin block inside "If Loud Sound / Clap" so the scorpion reacts when you clap!',
+          ? '🦂⚡ Snap-snap! Enid’s 4-step Cheeky Clap-Scorpion leapt into action!'
+          : 'Check all 4 steps: wait for a Clap, flash a glowing LED, Drive or Spin, AND play a cheeky sound!',
       };
     },
   },
@@ -1858,13 +1895,38 @@ export const MISSIONS: Mission[] = [
     title: 'Torch-Chasing Firefly Bot!',
     host: 'octy',
     starsReward: 20,
+    conceptLabel: 'KS2 Science: Light Intensity & Repeated Checking',
+    learnFact:
+      'Light sensors contain a tiny photoresistor that changes electrical signal when photons of light hit it. Wrapping a sensor check inside a Loop lets a robot keep checking again and again!',
+    checklist: [
+      {
+        id: 'loop',
+        label: 'Step 1: Use a Repeat loop (2+ times) to keep checking the light',
+        check: (s) => s.maxRepeatCount >= 2,
+      },
+      {
+        id: 'bright',
+        label: 'Step 2: Check "If Room is Bright" inside the loop',
+        check: (s) => s.usedSensorCondition.has('brightRoom'),
+      },
+      {
+        id: 'glow',
+        label: 'Step 3: Light up Firefly LEDs',
+        check: (s) => s.ledColorsUsed.size >= 1,
+      },
+      {
+        id: 'chase',
+        label: 'Step 4: Drive at least 20 cm toward the torch beam',
+        check: (s) => s.distanceTravelledCm >= 20,
+      },
+    ],
     story:
-      'Octy loves the Light-Chasing Robot from the Add-On Pack! When you shine a torch (flashlight) at mBot’s Light Sensor, mBot lights up like a firefly and zooms forward to chase the beam!',
+      'Octy loves the Light-Chasing Robot from the Add-On Pack! When you shine a torch (flashlight) at mBot’s Light Sensor, mBot lights up like a firefly and zooms forward step-by-step to chase the beam!',
     goalText:
-      'Put "If Room is Bright" inside a Repeat loop (2+ times) so mBot glows and drives forward toward the torchlight!',
+      'Inside a Repeat loop (2+ times), check "If Room is Bright" so mBot glows and zooms forward toward the torch!',
     floorTip:
-      'Dim the room lights and shine a torch or phone flashlight in front of mBot’s Light Sensor (Onboard Port 6 or Add-on Port 1–4 in Parent Corner)!',
-    hint: 'Add Repeat 3 → inside it add "If Room is Bright" → inside that add a Glowing Light + Drive Forward!',
+      'Dim the room lights and shine a torch in front of mBot’s Light Sensor — try the Firefly Torch-Chaser Arena in Floor Games too!',
+    hint: 'Inside Repeat 3 → inside "If Room is Bright" → add a Glowing Light + Drive Forward (1s)!',
     arenaSetup: {
       startX: 95,
       startY: 160,
@@ -1910,13 +1972,40 @@ export const MISSIONS: Mission[] = [
     title: 'Shhh! Library Noise Guardian',
     host: 'lamby',
     starsReward: 20,
+    conceptLabel: 'KS2 Computing: Two-Way Selection (Loud vs Quiet)',
+    learnFact:
+      'Smart devices use two opposite conditions (above a threshold vs below a threshold) to switch states cleanly — just like a thermostat or traffic sensor!',
+    checklist: [
+      {
+        id: 'loud',
+        label: 'Step 1: Add a "Loud Clap" sensor block for noisy alerts',
+        check: (s) => s.usedSensorCondition.has('loudSound'),
+      },
+      {
+        id: 'quiet',
+        label: 'Step 2: Add a "Quiet Room" sensor block for calm reading',
+        check: (s) => s.usedSensorCondition.has('quietRoom'),
+      },
+      {
+        id: 'colors',
+        label: 'Step 3: Use 2 different LED colours (e.g. Red for Loud, Green for Quiet)',
+        check: (s) => {
+          const configuredColors = new Set(
+            s.allFlattenedBlocks
+              .filter((b) => b.kind === 'led' && b.colorHex)
+              .map((b) => (b.colorHex || '').toLowerCase())
+          );
+          return s.ledColorsUsed.size >= 2 || configuredColors.size >= 2;
+        },
+      },
+    ],
     story:
-      'Lamby is reading a storybook in the Clubhouse Library! Code mBot to be a smart Noise Guardian: when it hears a Loud Clap, flash Fire Red (and a gentle beep); when the room is Quiet, glow peaceful Emerald Green!',
+      'Lamby is reading a storybook in the Clubhouse Library! Code mBot to be a two-state Noise Guardian: when it hears a Loud Clap, flash Fire Red + gentle beep; when the room is Quiet, glow peaceful Emerald Green!',
     goalText:
-      'Use BOTH "If Loud Sound / Clap" AND "If Quiet Room" with 2 different LED colours!',
+      'Build BOTH states: "If Loud Sound / Clap" (Red alert) AND "If Quiet Room" (Calm Green)!',
     floorTip:
-      'Test both sides on the rug with the 👏 Clap! / 🤫 Quiet toggle, then try whispering vs clapping near your real Sound Sensor!',
-    hint: 'Add one "If Loud Sound / Clap" block with Fire Red LED, and a second "If Quiet Room" block with Emerald Green LED!',
+      'Use "Tune Sensors" to set Sound sensitivity just above room noise, then test whispering vs clapping!',
+    hint: 'Keep the "If Loud Sound / Clap" block with Fire Red, then add a second "If Quiet Room" block with Emerald Green LED!',
     arenaSetup: {
       startX: 145,
       startY: 160,
@@ -1938,12 +2027,17 @@ export const MISSIONS: Mission[] = [
     evaluate: (s) => {
       const hasLoud = s.usedSensorCondition.has('loudSound');
       const hasQuiet = s.usedSensorCondition.has('quietRoom');
-      const hasTwoColors = s.ledColorsUsed.size >= 2;
+      const configuredColors = new Set(
+        s.allFlattenedBlocks
+          .filter((b) => b.kind === 'led' && b.colorHex)
+          .map((b) => (b.colorHex || '').toLowerCase())
+      );
+      const hasTwoColors = s.ledColorsUsed.size >= 2 || configuredColors.size >= 2;
       const passed = hasLoud && hasQuiet && hasTwoColors;
       return {
         passed,
         feedback: passed
-          ? '🤫📚 Lamby whispers: Thank you, Ilse! The best Library Noise Guardian ever!'
+          ? '🤫📚 Lamby whispers: Thank you, Ilse! Two-state Library Noise Guardian mastered!'
           : 'Add BOTH "If Loud Sound / Clap" and "If Quiet Room", each lighting up a different LED colour!',
       };
     },
@@ -1955,13 +2049,43 @@ export const MISSIONS: Mission[] = [
     title: 'Grand Light & Sound Disco Finale!',
     host: 'chicky',
     starsReward: 25,
+    conceptLabel: 'KS2 Computing: Sensor Fusion & Loops',
+    learnFact:
+      'Combining information from TWO different sensors at once (Sound + Light) is called Sensor Fusion — real Mars rovers and self-driving cars do the exact same thing!',
+    checklist: [
+      {
+        id: 'loop',
+        label: 'Step 1: Repeat loop (2+ times)',
+        check: (s) => s.maxRepeatCount >= 2,
+      },
+      {
+        id: 'soundSensor',
+        label: 'Step 2: Use a Sound Sensor condition (Loud or Quiet)',
+        check: (s) =>
+          s.usedSensorCondition.has('loudSound') || s.usedSensorCondition.has('quietRoom'),
+      },
+      {
+        id: 'lightSensor',
+        label: 'Step 3: Use a Light Sensor condition (Dark or Bright)',
+        check: (s) =>
+          s.usedSensorCondition.has('darkRoom') || s.usedSensorCondition.has('brightRoom'),
+      },
+      {
+        id: 'party',
+        label: 'Step 4: Show off 2+ LED colours + Music/SFX + Move or Spin!',
+        check: (s) =>
+          s.ledColorsUsed.size >= 2 &&
+          s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1 &&
+          (s.distanceTravelledCm > 10 || s.totalTurnDegrees > 45),
+      },
+    ],
     story:
       'It’s time for the ultimate Light & Sound Add-On Pack party! Combine BOTH your Sound Sensor AND your Light Sensor inside a Repeat loop so mBot throws a rainbow-flashing, music-playing, spinning disco show!',
     goalText:
-      'Combine a Repeat loop + a Sound sensor + a Light sensor + 2 LED colours + Music/SFX + a Move or Spin!',
+      'Combine Repeat loop + Sound sensor + Light sensor + 2 LED colours + Music/SFX + Move or Spin!',
     floorTip:
       'Turn down the lights, clap along to the beat, and watch your real mBot + Add-On RGB LEDs light up the whole room!',
-    hint: 'Inside Repeat 2+, put one "If Loud Sound / Clap" (or Quiet) block AND one "If Room is Dark" (or Bright) block, with 2 LED colours, a Note/Song/SFX, and a Spin or Move!',
+    hint: 'Inside Repeat 2+, put one Sound Sensor block AND one Light Sensor block, with 2 LED colours, a Note/Song/SFX, and a Spin or Move!',
     arenaSetup: {
       startX: 160,
       startY: 160,
@@ -1986,7 +2110,319 @@ export const MISSIONS: Mission[] = [
         passed,
         feedback: passed
           ? '💡🎉 LIGHT & SOUND WIZARD ILSE! Your Add-On Pack disco show blew the whole Clubhouse away!'
-          : 'Combine all 6 party powers: Repeat loop + Sound sensor + Light sensor + 2 LED colours + Music/SFX + Move or Spin!',
+          : 'Combine all 4 steps: Repeat loop + Sound sensor + Light sensor + 2 LED colours + Music/SFX + Move or Spin!',
+      };
+    },
+  },
+
+  // =========================================================================
+  // WORLD 8: VOICE & WORD AI COMMAND LAB (5 Multi-Step Missions)
+  // =========================================================================
+  {
+    id: 'w8-m1',
+    worldId: 8,
+    order: 1,
+    title: 'Magic Word Wake-Up!',
+    host: 'octy',
+    starsReward: 15,
+    conceptLabel: 'KS2 Computing: Speech-to-Text & Keyword Triggers',
+    learnFact:
+      'Smart speakers turn your voice into text words first, then check if a keyword matches! Your Chromebook microphone listens for your magic word and signals mBot over Bluetooth.',
+    defaultStartTrigger: 'spokenWord',
+    defaultStartWord: 'go',
+    checklist: [
+      {
+        id: 'word',
+        label: 'Step 1: Listen for a spoken Magic Word (Start When I Say or Wait Until I Say)',
+        check: (s) => s.wordsTriggered.size >= 1,
+      },
+      {
+        id: 'led',
+        label: 'Step 2: Light up mBot’s glowing eyes',
+        check: (s) => s.ledColorsUsed.size >= 1,
+      },
+      {
+        id: 'action',
+        label: 'Step 3: Play a welcome sound AND move or wiggle!',
+        check: (s) =>
+          (s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1) &&
+          (s.distanceTravelledCm >= 10 || s.totalTurnDegrees >= 40),
+      },
+    ],
+    story:
+      'Octy taught the Chromebook how to recognise spoken words! Arm mBot to wake up when you say "go" (or any magic word you pick!), glow bright, chime hello, and zoom forward!',
+    goalText:
+      'Step 1: Wait for a Spoken Word → Step 2: Glow LEDs → Step 3: Play a chime & Drive or Spin!',
+    floorTip:
+      'Connect real mBot via Bluetooth, press Run on Real mBot, and call out "GO!" from across the living room!',
+    hint: 'Keep "🗣️ Start When I Say Word: go" at the top, then add a Drive Forward (or Spin) block and a Happy Chirp or Note!',
+    arenaSetup: {
+      startX: 115,
+      startY: 160,
+      startAngleDeg: 0,
+      toyProps: [{ id: 'octy', x: 290, y: 160 }],
+    },
+    starterBlocks: [
+      { id: 'w8m1-l1', kind: 'led', ledSide: 'both', colorHex: '#22c55e', colorName: 'Emerald' },
+    ],
+    evaluate: (s) => {
+      const okWord = s.wordsTriggered.size >= 1;
+      const okLed = s.ledColorsUsed.size >= 1;
+      const okSound = s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1;
+      const okMove = s.distanceTravelledCm >= 10 || s.totalTurnDegrees >= 40;
+      const passed = okWord && okLed && okSound && okMove;
+      return {
+        passed,
+        feedback: passed
+          ? '🎙️✨ Abracadabra! mBot heard your magic word and leapt to life!'
+          : 'Make sure mBot waits for a Spoken Word, turns on an LED light, plays a sound, AND drives or spins!',
+      };
+    },
+  },
+  {
+    id: 'w8-m2',
+    worldId: 8,
+    order: 2,
+    title: 'Voice-Controlled Traffic Lights!',
+    host: 'enid',
+    starsReward: 20,
+    conceptLabel: 'KS2 Computing: Multi-Step Event Sequences',
+    learnFact:
+      'Multi-step algorithms wait for each real-world event in exact order: Step 1 ("red") must finish before Step 2 ("yellow"), which unlocks Step 3 ("green")!',
+    checklist: [
+      {
+        id: 'words',
+        label: 'Step 1: Chain at least 3 spoken word triggers (e.g. "red" → "yellow" → "green")',
+        check: (s) => s.wordsTriggered.size >= 3,
+      },
+      {
+        id: 'colors',
+        label: 'Step 2: Light up 3 different LED colours (Red, Gold, Emerald)',
+        check: (s) => s.ledColorsUsed.size >= 3,
+      },
+      {
+        id: 'goDrive',
+        label: 'Step 3: Drive forward when the final Green word is spoken!',
+        check: (s) => s.distanceTravelledCm >= 15,
+      },
+    ],
+    story:
+      'Enid is directing Clubhouse traffic by voice! Build a 3-stage voice sequence: wait for "red" → glow Fire Red, wait for "yellow" → glow Sunny Gold + beep, then wait for "green" → glow Emerald and zoom forward!',
+    goalText:
+      'Wait for 3 spoken words ("red", "yellow", "green"), light up 3 colours, and Drive Forward on Green!',
+    floorTip:
+      'Play Traffic Officer on the carpet! Say "Red!"… pause… "Yellow!"… pause… "GREEN!" and watch mBot zoom off!',
+    hint: 'Add a 3rd "🗣️ Wait Until I Say" block set to "green", followed by Emerald Light + Drive Forward (1s)!',
+    arenaSetup: {
+      startX: 100,
+      startY: 160,
+      startAngleDeg: 0,
+      toyProps: [{ id: 'enid', x: 110, y: 235 }],
+    },
+    starterBlocks: [
+      { id: 'w8m2-w1', kind: 'waitWord', triggerWord: 'red' },
+      { id: 'w8m2-l1', kind: 'led', ledSide: 'both', colorHex: '#ef4444', colorName: 'Fire Red' },
+      { id: 'w8m2-w2', kind: 'waitWord', triggerWord: 'yellow' },
+      { id: 'w8m2-l2', kind: 'led', ledSide: 'both', colorHex: '#facc15', colorName: 'Sunny Gold' },
+      { id: 'w8m2-n1', kind: 'note', noteName: 'C4', beats: 0.5 },
+    ],
+    evaluate: (s) => {
+      const passed =
+        s.wordsTriggered.size >= 3 && s.ledColorsUsed.size >= 3 && s.distanceTravelledCm >= 15;
+      return {
+        passed,
+        feedback: passed
+          ? '🚦🎙️ Red… Yellow… GREEN — ZOOM! Enid salutes Chief Traffic Officer Ilse!'
+          : 'Complete all 3 voice steps: 3 spoken words, 3 LED colours (Red, Gold, Emerald), and Drive Forward at the end!',
+      };
+    },
+  },
+  {
+    id: 'w8-m3',
+    worldId: 8,
+    order: 3,
+    title: 'Voice Choreographer Dance Studio!',
+    host: 'chicky',
+    starsReward: 20,
+    isMusicQuest: true,
+    conceptLabel: 'KS2 Computing & Music: Synchronised Multi-Step Routines',
+    learnFact:
+      'Stage directors cue lighting, music, and dancers on spoken cues! Chaining "Wait Until I Say" blocks lets you direct a live robot show just by calling out each cue.',
+    checklist: [
+      {
+        id: 'cues',
+        label: 'Step 1: Respond to 2+ different spoken cues (e.g. "spin" & "music")',
+        check: (s) => s.wordsTriggered.size >= 2,
+      },
+      {
+        id: 'dance',
+        label: 'Step 2: Spin or turn at least 90° with 2+ disco LED colours',
+        check: (s) => s.totalTurnDegrees >= 90 && s.ledColorsUsed.size >= 2,
+      },
+      {
+        id: 'music',
+        label: 'Step 3: Play a Jukebox Song or 3+ musical notes',
+        check: (s) => s.songsPlayed.size >= 1 || s.notesPlayed >= 3,
+      },
+    ],
+    story:
+      'Chicky wants Ilse to direct a live robot dance show by voice! Call out "spin" so mBot flashes & twirls, then call out "music" so mBot changes colour and bursts into song!',
+    goalText:
+      'Use 2+ spoken word cues to trigger a Spin (90°+), 2+ LED colours, and a Jukebox Song or 3+ notes!',
+    floorTip:
+      'Stand beside your plushie audience and direct mBot like a theatre director: "SPIN!" … "MUSIC!"',
+    hint: 'After the starter "spin" cue, add a second "🗣️ Wait Until I Say" block set to "music", a 2nd LED colour, and a Jukebox Song!',
+    arenaSetup: {
+      startX: 200,
+      startY: 160,
+      startAngleDeg: 0,
+      toyProps: [
+        { id: 'chicky', x: 95, y: 85 },
+        { id: 'lamby', x: 305, y: 85 },
+      ],
+    },
+    starterBlocks: [
+      { id: 'w8m3-w1', kind: 'waitWord', triggerWord: 'spin' },
+      { id: 'w8m3-l1', kind: 'led', ledSide: 'both', colorHex: '#f46b87', colorName: 'Rose Pink' },
+      { id: 'w8m3-t1', kind: 'turn', turnDir: 'spin', speed: 'normal', seconds: 1.5 },
+    ],
+    evaluate: (s) => {
+      const okWords = s.wordsTriggered.size >= 2;
+      const okDance = s.totalTurnDegrees >= 90 && s.ledColorsUsed.size >= 2;
+      const okMusic = s.songsPlayed.size >= 1 || s.notesPlayed >= 3;
+      const passed = okWords && okDance && okMusic;
+      return {
+        passed,
+        feedback: passed
+          ? '💃🎙️ Bravo Director Ilse! Every single voice cue hit right on beat!'
+          : 'Check all 3 steps: 2+ spoken word cues, a Spin with 2+ LED colours, AND a Jukebox Song or 3+ musical notes!',
+      };
+    },
+  },
+  {
+    id: 'w8-m4',
+    worldId: 8,
+    order: 4,
+    title: 'Secret Two-Word Treasure Vault!',
+    host: 'lamby',
+    starsReward: 20,
+    conceptLabel: 'KS2 Computing: Two-Factor Passwords & Loops',
+    learnFact:
+      'Computer security often uses two secret steps in a row (two-step verification!) so nobody opens the treasure vault by accident.',
+    checklist: [
+      {
+        id: 'pass1',
+        label: 'Step 1: Require TWO different spoken password words in a row (e.g. "open" → "sesame")',
+        check: (s) => s.wordsTriggered.size >= 2,
+      },
+      {
+        id: 'loop',
+        label: 'Step 2: Celebrate inside a Repeat loop (2+ times) with 2+ flashing LED colours',
+        check: (s) => s.maxRepeatCount >= 2 && s.ledColorsUsed.size >= 2,
+      },
+      {
+        id: 'fanfare',
+        label: 'Step 3: Play a Victory Fanfare or musical treasure melody!',
+        check: (s) => s.notesPlayed >= 2 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1,
+      },
+    ],
+    story:
+      'Lamby hid the Golden Yarn Ball inside a voice-locked vault! Code a two-word secret password ("open" then "sesame") that unlocks a Repeat-loop rainbow light show and Victory Fanfare!',
+    goalText:
+      'Require 2 secret spoken words → then Repeat (2+) flashing 2+ LED colours + play Victory Fanfare or melody!',
+    floorTip:
+      'Change the two password words to your own secret family code words and see if Mum or Dad can guess them!',
+    hint: 'Add a 2nd "🗣️ Wait Until I Say" block ("sesame"), then an orange Repeat 3 loop with 2 LED colours and a Victory SFX!',
+    arenaSetup: {
+      startX: 165,
+      startY: 160,
+      startAngleDeg: 0,
+      roomDark: true,
+      toyProps: [{ id: 'lamby', x: 285, y: 160 }],
+    },
+    starterBlocks: [
+      { id: 'w8m4-w1', kind: 'waitWord', triggerWord: 'open' },
+      { id: 'w8m4-w2', kind: 'waitWord', triggerWord: 'sesame' },
+    ],
+    evaluate: (s) => {
+      const okPass = s.wordsTriggered.size >= 2;
+      const okLoop = s.maxRepeatCount >= 2 && s.ledColorsUsed.size >= 2;
+      const okSound = s.notesPlayed >= 2 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1;
+      const passed = okPass && okLoop && okSound;
+      return {
+        passed,
+        feedback: passed
+          ? '🔐✨ CLICK-CLACK! Secret two-word vault unlocked — Lamby cheers for Cybersecurity Pro Ilse!'
+          : 'Check all 3 steps: 2 secret spoken words, a Repeat (2+) loop with 2+ LED colours, AND a Victory sound or melody!',
+      };
+    },
+  },
+  {
+    id: 'w8-m5',
+    worldId: 8,
+    order: 5,
+    title: 'Smart Voice & Sensor Robot Butler!',
+    host: 'octy',
+    starsReward: 25,
+    conceptLabel: 'KS2 Computing: Complete Autonomous AI System',
+    learnFact:
+      'Combining Voice AI + Physical Sensors + Loops + Outputs is how real helper robots work — listening to humans while sensing the room safely!',
+    checklist: [
+      {
+        id: 'voice',
+        label: 'Step 1: Respond to a Spoken Word command',
+        check: (s) => s.wordsTriggered.size >= 1,
+      },
+      {
+        id: 'sensor',
+        label: 'Step 2: Also use a physical mBot Sensor (Ultrasonic, Clap, Light, or Tape)',
+        check: (s) => s.usedSensorCondition.size >= 1,
+      },
+      {
+        id: 'loop',
+        label: 'Step 3: Use a Repeat loop (2+ times)',
+        check: (s) => s.maxRepeatCount >= 2,
+      },
+      {
+        id: 'outputs',
+        label: 'Step 4: Include Lights + Music/SFX + Motion!',
+        check: (s) =>
+          s.ledColorsUsed.size >= 1 &&
+          s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1 &&
+          (s.distanceTravelledCm > 10 || s.totalTurnDegrees > 45),
+      },
+    ],
+    story:
+      'Graduation Capstone of World 8! Build a real Smart Robot Butler that obeys your Spoken Word command AND uses one of mBot’s physical sensors (like Ultrasonic brakes, Light, or Clap!) inside a Repeat loop!',
+    goalText:
+      'Combine Spoken Word + Physical Sensor + Repeat Loop + Lights + Music + Motion!',
+    floorTip:
+      'Example: Say "go" → Drive Until Friend Near → Repeat 2 [ Flash lights + Happy Chirp + Spin ] — deliver a snack to Enid!',
+    hint: 'Start with "🗣️ Wait Until I Say: go", add "👀 Drive Until Friend Near", then a Repeat 2 loop with Lights + Music + Turn!',
+    arenaSetup: {
+      startX: 105,
+      startY: 160,
+      startAngleDeg: 0,
+      toyProps: [
+        { id: 'octy', x: 280, y: 160 },
+        { id: 'enid', x: 280, y: 80 },
+      ],
+    },
+    starterBlocks: [],
+    evaluate: (s) => {
+      const okVoice = s.wordsTriggered.size >= 1;
+      const okSensor = s.usedSensorCondition.size >= 1;
+      const okLoop = s.maxRepeatCount >= 2;
+      const okOutputs =
+        s.ledColorsUsed.size >= 1 &&
+        s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1 &&
+        (s.distanceTravelledCm > 10 || s.totalTurnDegrees > 45);
+      const passed = okVoice && okSensor && okLoop && okOutputs;
+      return {
+        passed,
+        feedback: passed
+          ? '🎙️👑 VOICE AI ROBOTICS MASTER ILSE! Your Smart Robot Butler combines Voice AI and real sensors!'
+          : 'Combine all 4 Capstone steps: Spoken Word + Physical Sensor + Repeat Loop + Lights, Music & Motion!',
       };
     },
   },
@@ -2120,11 +2556,23 @@ export const STICKER_BADGES: StickerBadge[] = [
       ),
   },
   {
+    id: 'voice-ai-commander',
+    name: 'Voice AI Commander',
+    icon: '🎙️',
+    friend: 'octy',
+    description: 'Finish all 5 missions in the Voice & Word AI Command Lab',
+    quote: 'Octy beams: You taught mBot to understand spoken magic words! 🎙️',
+    unlockCheck: (p) =>
+      ['w8-m1', 'w8-m2', 'w8-m3', 'w8-m4', 'w8-m5'].every((id) =>
+        p.completedMissionIds.includes(id)
+      ),
+  },
+  {
     id: 'grand-champion',
     name: 'Grand Robotics Legend',
     icon: '👑',
     friend: 'octy',
-    description: 'Complete all 35 Clubhouse Robotics & Music Missions',
+    description: 'Complete all 40 Clubhouse Robotics, Music & Voice Missions',
     quote: 'All four friends cheer: Hail Commander Ilse, Grand Robotics Legend! 👑',
     unlockCheck: (p) => p.completedMissionIds.length >= MISSIONS.length,
   },
@@ -2185,13 +2633,187 @@ export function getMissionCollectibles(mission: Mission | null) {
       { id: `${mission.id}-c2`, x: 255, y: 160, icon: '🧁', label: 'Treat' },
     ];
   }
-  if (mission.worldId === 6 || mission.worldId === 7) {
+  if (mission.worldId === 6 || mission.worldId === 7 || mission.worldId === 8) {
     return [
       { id: `${mission.id}-c1`, x: 210, y: 145, icon: '🎵', label: 'Music Star' },
       { id: `${mission.id}-c2`, x: 265, y: 200, icon: '🌟', label: 'Concert Star' },
     ];
   }
   return [];
+}
+
+const WORLD_EDUCATION: Record<number, { conceptLabel: string; learnFact: string }> = {
+  1: {
+    conceptLabel: 'KS2 Computing: Algorithms, Sequence & Timing',
+    learnFact:
+      'An algorithm is a precise ordered recipe! Computers run blocks from top to bottom — changing order or timing changes the whole light & sound show.',
+  },
+  2: {
+    conceptLabel: 'KS2 Science & Music: Pitch, Frequency (Hz) & Pattern Loops',
+    learnFact:
+      'Musical notes are fast vibrations measured in Hertz (Hz)! Higher numbers like C5 (523 Hz) sound high and sparkly, while lower numbers sound deep.',
+  },
+  3: {
+    conceptLabel: 'KS2 Maths & Computing: Angles (90°/120°), Distance & Loops',
+    learnFact:
+      'A square has 4 right angles (4 × 90° = 360° full turn) and a triangle turns 3 × 120° = 360°! Loops let engineers write compact, bug-free geometry code.',
+  },
+  4: {
+    conceptLabel: 'KS2 Computing: Sensors, Selection (IF) & Echolocation',
+    learnFact:
+      'mBot’s ultrasonic eyes bounce high-pitched sound waves off toys just like a bat or dolphin — measuring echo time to calculate distance in centimetres!',
+  },
+  5: {
+    conceptLabel: 'KS2 Science & Robotics: Infrared Reflection & Autonomous Safety',
+    learnFact:
+      'Black tape absorbs infrared light while a white floor reflects it back! Rescue robots combine sensors with loops to steer safely all by themselves.',
+  },
+  6: {
+    conceptLabel: 'KS2 Computing: Decomposition & Combining Systems',
+    learnFact:
+      'Big inventions are built by breaking a goal into smaller parts (lights + music + sensors + loops) and testing each step one by one!',
+  },
+  7: {
+    conceptLabel: 'KS2 Science: Sound Amplitude & Light Intensity',
+    learnFact:
+      'Real-world sensors output numbers from 0 to 1023. Engineers calibrate thresholds so sensors trigger reliably in both quiet bedrooms and sunny living rooms!',
+  },
+  8: {
+    conceptLabel: 'KS2 Computing: Voice Recognition AI & Event Chains',
+    learnFact:
+      'Voice assistants convert sound waves into text words, match your secret keywords, and trigger multi-step robot actions over wireless Bluetooth!',
+  },
+};
+
+export function getMissionEducation(mission: Mission): {
+  conceptLabel: string;
+  learnFact: string;
+  steps: MissionStepCheck[];
+} {
+  const worldEdu = WORLD_EDUCATION[mission.worldId] ?? WORLD_EDUCATION[1];
+  const conceptLabel = mission.conceptLabel || worldEdu.conceptLabel;
+  const learnFact = mission.learnFact || worldEdu.learnFact;
+
+  if (mission.checklist && mission.checklist.length > 0) {
+    return { conceptLabel, learnFact, steps: mission.checklist };
+  }
+
+  // Generate tailored multi-step checklists for Worlds 1–6 & Bug Busters!
+  const steps: MissionStepCheck[] = [];
+  if (mission.isBugBuster) {
+    steps.push(
+      {
+        id: 'inspect',
+        label: 'Step 1: Spot what went wrong when running the starter code',
+        check: (s) => s.allFlattenedBlocks.length >= 2,
+      },
+      {
+        id: 'fix',
+        label: 'Step 2: Fix the buggy blocks and test your repair',
+        check: (s) => mission.evaluate(s).passed,
+      }
+    );
+    return { conceptLabel: 'KS2 Computing: Debugging & Logical Reasoning', learnFact: 'Real programmers spend lots of time debugging! Watch which block highlights when the robot goes wrong, then fix one thing at a time.', steps };
+  }
+
+  if (mission.worldId === 1) {
+    steps.push(
+      {
+        id: 'lights',
+        label: 'Step 1: Program your glowing LED colours',
+        check: (s) => s.ledColorsUsed.size >= 1,
+      },
+      {
+        id: 'audio',
+        label: 'Step 2: Add musical notes, song, or sound effect',
+        check: (s) => s.notesPlayed >= 1 || s.sfxPlayed.size >= 1 || s.songsPlayed.size >= 1,
+      },
+      {
+        id: 'goal',
+        label: 'Step 3: Complete the full mission sequence!',
+        check: (s) => mission.evaluate(s).passed,
+      }
+    );
+  } else if (mission.worldId === 2) {
+    steps.push(
+      {
+        id: 'notes',
+        label: 'Step 1: Build the musical notes or melody blocks',
+        check: (s) => s.notesPlayed >= 3 || s.songsPlayed.size >= 1,
+      },
+      {
+        id: 'pattern',
+        label: 'Step 2: Match the rhythm, melody, or musical loop',
+        check: (s) => mission.evaluate(s).passed,
+      },
+      {
+        id: 'flair',
+        label: 'Step 3 (Bonus): Add glowing stage lights for 3-Star mastery!',
+        check: (s) => s.ledColorsUsed.size >= 1 || mission.evaluate(s).passed,
+      }
+    );
+  } else if (mission.worldId === 3) {
+    steps.push(
+      {
+        id: 'drive',
+        label: 'Step 1: Drive across the pilot track',
+        check: (s) => s.distanceTravelledCm >= 35,
+      },
+      {
+        id: 'geometry',
+        label: 'Step 2: Add accurate turns or a Repeat geometry loop',
+        check: (s) => s.totalTurnDegrees >= 60 || s.maxRepeatCount >= 3 || s.allFlattenedBlocks.some((b) => b.kind === 'move' && b.moveDir === 'backward'),
+      },
+      {
+        id: 'complete',
+        label: 'Step 3: Complete the full precision pilot route!',
+        check: (s) => mission.evaluate(s).passed,
+      }
+    );
+  } else if (mission.worldId === 4 || mission.worldId === 5) {
+    steps.push(
+      {
+        id: 'sensor',
+        label: 'Step 1: Add a Smart Sensor block (Ultrasonic, Light, or Black Tape)',
+        check: (s) => s.usedSensorCondition.size >= 1,
+      },
+      {
+        id: 'react',
+        label: 'Step 2: Make mBot react with Lights, Sound, or Safe Braking',
+        check: (s) =>
+          s.ledColorsUsed.size >= 1 ||
+          s.notesPlayed >= 1 ||
+          s.sfxPlayed.size >= 1 ||
+          s.stoppedNearToy ||
+          s.stoppedOnBlackLine,
+      },
+      {
+        id: 'goal',
+        label: 'Step 3: Pass the full autonomous sensor test!',
+        check: (s) => mission.evaluate(s).passed,
+      }
+    );
+  } else {
+    steps.push(
+      {
+        id: 'multi',
+        label: 'Step 1: Combine Lights + Music/Sound',
+        check: (s) => s.ledColorsUsed.size >= 1 && (s.notesPlayed + s.sfxPlayed.size + s.songsPlayed.size >= 1),
+      },
+      {
+        id: 'motion',
+        label: 'Step 2: Add Motion or a Repeat Loop',
+        check: (s) => s.distanceTravelledCm >= 10 || s.totalTurnDegrees >= 45 || s.maxRepeatCount >= 2,
+      },
+      {
+        id: 'finale',
+        label: 'Step 3: Pass the Grand Concert Stage check!',
+        check: (s) => mission.evaluate(s).passed,
+      }
+    );
+  }
+
+  return { conceptLabel, learnFact, steps };
 }
 
 export const BUG_BUSTER_MISSIONS: Mission[] = [
@@ -2521,6 +3143,33 @@ export const FLOOR_GAMES: FloorGameCard[] = [
           },
         ],
       },
+    ],
+  },
+  {
+    id: 'fg-magic-word-relay',
+    title: 'Say the Magic Word Voice Relay!',
+    icon: '🎙️',
+    host: 'octy',
+    starsReward: 20,
+    itemsNeeded: [
+      'Your Chromebook microphone + real mBot connected via Bluetooth',
+      'Plushies lined up as checkpoints across the living-room carpet',
+    ],
+    steps: [
+      'Load the starter Voice Relay code in Free Lab and press Run on Real mBot!',
+      'Stand at Checkpoint 1 and call out "GO!" so mBot drives forward to the next buddy.',
+      'Call out "SPIN!" for a rainbow victory twirl, then call "MUSIC!" to play Ode to Joy!',
+    ],
+    codingIdea: 'Wait Until I Say "go" → Drive Forward → Wait Until I Say "spin" → Spin → Wait Until I Say "music" → Song!',
+    starterBlocks: [
+      { id: 'fg-vr-w1', kind: 'waitWord', triggerWord: 'go' },
+      { id: 'fg-vr-l1', kind: 'led', ledSide: 'both', colorHex: '#22c55e', colorName: 'Emerald' },
+      { id: 'fg-vr-m1', kind: 'move', moveDir: 'forward', speed: 'normal', seconds: 1.5 },
+      { id: 'fg-vr-w2', kind: 'waitWord', triggerWord: 'spin' },
+      { id: 'fg-vr-l2', kind: 'led', ledSide: 'both', colorHex: '#f46b87', colorName: 'Rose Pink' },
+      { id: 'fg-vr-t1', kind: 'turn', turnDir: 'spin', speed: 'normal', seconds: 1.5 },
+      { id: 'fg-vr-w3', kind: 'waitWord', triggerWord: 'music' },
+      { id: 'fg-vr-s1', kind: 'song', song: 'odeToJoy' },
     ],
   },
 ];

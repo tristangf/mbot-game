@@ -6,6 +6,7 @@ import {
   cloneBlocks,
   FLOOR_GAMES,
   getMissionCollectibles,
+  getMissionEducation,
   MISSIONS,
   STICKER_BADGES,
   TOY_FRIENDS,
@@ -50,11 +51,11 @@ function makeBotState(x = 120, y = 160, angleDeg = 0): LiveBotState {
 }
 
 describe('Curriculum & Rewards Integrity', () => {
-  it('has 7 worlds and 35 unique missions with valid hosts and starter blocks', () => {
-    expect(WORLDS).toHaveLength(7);
-    expect(MISSIONS).toHaveLength(35);
+  it('has 8 worlds and 40 unique missions with valid hosts, KS2 facts, and multi-step checklists', () => {
+    expect(WORLDS).toHaveLength(8);
+    expect(MISSIONS).toHaveLength(40);
     const ids = new Set(MISSIONS.map((m) => m.id));
-    expect(ids.size).toBe(35);
+    expect(ids.size).toBe(40);
 
     for (const m of MISSIONS) {
       expect(TOY_FRIENDS[m.host]).toBeDefined();
@@ -63,6 +64,11 @@ describe('Curriculum & Rewards Integrity', () => {
       expect(m.starsReward).toBeGreaterThan(0);
       expect(Array.isArray(m.starterBlocks)).toBe(true);
       expect(typeof m.evaluate).toBe('function');
+
+      const edu = getMissionEducation(m);
+      expect(edu.conceptLabel.length).toBeGreaterThan(5);
+      expect(edu.learnFact.length).toBeGreaterThan(10);
+      expect(edu.steps.length).toBeGreaterThanOrEqual(2);
     }
   });
 
@@ -79,14 +85,14 @@ describe('Curriculum & Rewards Integrity', () => {
     }
   });
 
-  it('has 7 floor games with starter blocks and 13 unique stickers', () => {
-    expect(FLOOR_GAMES).toHaveLength(7);
+  it('has 8 floor games with starter blocks and 14 unique stickers', () => {
+    expect(FLOOR_GAMES).toHaveLength(8);
     for (const fg of FLOOR_GAMES) {
       expect(TOY_FRIENDS[fg.host]).toBeDefined();
       expect(fg.starterBlocks && fg.starterBlocks.length).toBeGreaterThan(0);
     }
 
-    expect(STICKER_BADGES.length).toBeGreaterThanOrEqual(13);
+    expect(STICKER_BADGES.length).toBeGreaterThanOrEqual(14);
     expect(new Set(STICKER_BADGES.map((s) => s.id)).size).toBe(STICKER_BADGES.length);
   });
 

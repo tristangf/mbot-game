@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { Heart, Mic, MicOff, Moon, Music, Sparkles, Zap } from 'lucide-react';
 import { FRIEND_LIST } from '../data/curriculum';
 import type { MbotHardwareDriver } from '../lib/mbotHardware';
+import { DEFAULT_SENSOR_THRESHOLDS } from '../lib/programRunner';
 import { playSimTone, speakUkAloud } from '../lib/soundAndSpeech';
 import { matchVoiceNameCommand } from '../lib/voiceCommands';
 import type { ConnectionMode, LiveBotState, MbotCalibration } from '../types';
@@ -69,8 +70,9 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   const [autoSenseActive, setAutoSenseActive] = useState(true);
   const cooldownRef = useRef<number>(0);
 
-  // Voice Name Listener (uses Chromebook microphone via Chrome SpeechRecognition)
+  // Voice Name & Word Listener (uses Chromebook microphone via Chrome SpeechRecognition)
   const [voiceListening, setVoiceListening] = useState(false);
+  const [anyWordMode, setAnyWordMode] = useState(true);
   const [lastHeard, setLastHeard] = useState('');
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -238,10 +240,10 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
 
   const handleSpokenTranscript = async (transcript: string) => {
     setLastHeard(transcript);
-    const match = matchVoiceNameCommand(transcript, calibration.botName);
+    const match = matchVoiceNameCommand(transcript, calibration.botName, !anyWordMode);
     if (!match) return;
     const now = Date.now();
-    if (now - voiceCooldownRef.current < 2200) return;
+    if (now - voiceCooldownRef.current < 1800) return;
     voiceCooldownRef.current = now;
 
     const real = connectionMode !== 'disconnected';
@@ -263,6 +265,80 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
         await hardware.setMotors(145, 145);
         await new Promise((r) => window.setTimeout(r, 750));
         await hardware.setMotors(0, 0);
+      }
+      return;
+    }
+    if (match.action === 'colorRed') {
+      setMood('happy');
+      setStatusBubble('🔴 Word heard: RED! Glowing bright Fire Red!');
+      onBoostHappiness(10);
+      playSimTone(523, 140, calibration.simAudio);
+      if (real) {
+        await hardware.setLeds('both', { r: 245, g: 35, b: 35 });
+        await hardware.playTone(523, 140);
+      }
+      return;
+    }
+    if (match.action === 'colorBlue') {
+      setMood('happy');
+      setStatusBubble('🔵 Word heard: BLUE! Glowing Ocean Blue!');
+      onBoostHappiness(10);
+      playSimTone(659, 140, calibration.simAudio);
+      if (real) {
+        await hardware.setLeds('both', { r: 56, g: 189, b: 248 });
+        await hardware.playTone(659, 140);
+      }
+      return;
+    }
+    if (match.action === 'colorGreen') {
+      setMood('happy');
+      setStatusBubble('🟢 Word heard: GREEN! Glowing Emerald Green!');
+      onBoostHappiness(10);
+      playSimTone(784, 140, calibration.simAudio);
+      if (real) {
+        await hardware.setLeds('both', { r: 34, g: 215, b: 85 });
+        await hardware.playTone(784, 140);
+      }
+      return;
+    }
+    if (match.action === 'rainbow') {
+      setMood('dancing');
+      setStatusBubble('🌈 Word heard: RAINBOW! Flashing magic colours!');
+      onBoostHappiness(15);
+      playSimTone(880, 120, calibration.simAudio);
+      if (real) {
+        await hardware.setLeds('left', { r: 244, g: 107, b: 135 });
+        await hardware.setLeds('right', { r: 56, g: 189, b: 248 });
+        await hardware.playTone(880, 140);
+      }
+      return;
+    }
+    if (match.action === 'bark') {
+      setMood('giggly');
+      setStatusBubble('🐶 Woof woof! Robot puppy bark!');
+      onBoostHappiness(10);
+      playSimTone(330, 90, calibration.simAudio);
+      window.setTimeout(() => playSimTone(440, 110, calibration.simAudio), 120);
+      if (real) {
+        await hardware.setLeds('both', { r: 250, g: 204, b: 21 });
+        await hardware.playTone(330, 90);
+        await new Promise((r) => window.setTimeout(r, 120));
+        await hardware.playTone(440, 110);
+      }
+      return;
+    }
+    if (match.action === 'siren') {
+      setMood('curious');
+      setStatusBubble('🚨 Wee-oo wee-oo! Rescue siren activated!');
+      onBoostHappiness(10);
+      playSimTone(784, 180, calibration.simAudio);
+      window.setTimeout(() => playSimTone(587, 180, calibration.simAudio), 200);
+      if (real) {
+        await hardware.setLeds('left', { r: 245, g: 35, b: 35 });
+        await hardware.setLeds('right', { r: 56, g: 189, b: 248 });
+        await hardware.playTone(784, 180);
+        await new Promise((r) => window.setTimeout(r, 200));
+        await hardware.playTone(587, 180);
       }
       return;
     }
@@ -365,17 +441,28 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   // Live sensor pet reactions when real mBot is connected!
   useEffect(() => {
     if (!autoSenseActive || connectionMode === 'disconnected') return;
+    const nearDist =
+      calibration.ultrasonicThresholdCm ?? DEFAULT_SENSOR_THRESHOLDS.ultrasonicThresholdCm;
+    const darkLevel = Math.round(
+      (calibration.lightThreshold ?? DEFAULT_SENSOR_THRESHOLDS.lightThreshold) * 0.72
+    );
+    const clapLevel = calibration.soundThreshold ?? DEFAULT_SENSOR_THRESHOLDS.soundThreshold;
     if (botState.buttonPressed) {
       void performPetReaction(
         'dancing',
         `Top button tickle! ${calibration.botName} is doing happy zoomies!`
       );
-    } else if (botState.ultrasonicCm <= 15) {
+    } else if (botState.ultrasonicCm <= nearDist) {
       void performPetReaction(
         'giggly',
         `Hehehe! Nose boop detected (${botState.ultrasonicCm.toFixed(0)} cm)! That tickles!`
       );
-    } else if (botState.lightLevel < 260 && mood !== 'sleepy') {
+    } else if (botState.soundLevel >= clapLevel) {
+      void performPetReaction(
+        'dancing',
+        `👏 Clap heard (${botState.soundLevel})! ${calibration.botName} loves applause!`
+      );
+    } else if (botState.lightLevel < darkLevel && mood !== 'sleepy') {
       void performPetReaction(
         'sleepy',
         `Yaaawn... lights are dim (${botState.lightLevel}). Cozy purple night-light switched on!`
@@ -385,9 +472,13 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
   }, [
     botState.ultrasonicCm,
     botState.lightLevel,
+    botState.soundLevel,
     botState.buttonPressed,
     autoSenseActive,
     connectionMode,
+    calibration.soundThreshold,
+    calibration.lightThreshold,
+    calibration.ultrasonicThresholdCm,
   ]);
 
   const renderEyes = () => {
@@ -501,13 +592,26 @@ export const RobotPetMode: React.FC<RobotPetModeProps> = ({
               </span>
             </button>
             {voiceListening && (
-              <div className="col-span-2 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] px-3 py-2 text-[11px] font-bold text-[#475569]">
-                Try saying: <strong>&ldquo;Hey {calibration.botName}!&rdquo;</strong>,{' '}
-                <strong>&ldquo;{calibration.botName} come here!&rdquo;</strong>,{' '}
-                <strong>&ldquo;{calibration.botName} dance!&rdquo;</strong>, or{' '}
-                <strong>&ldquo;{calibration.botName} sleep!&rdquo;</strong>
+              <div className="col-span-2 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] px-3 py-2 text-[11px] font-bold text-[#475569] flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span>
+                    Say words like: <strong>&ldquo;Red!&rdquo;</strong>, <strong>&ldquo;Blue!&rdquo;</strong>,{' '}
+                    <strong>&ldquo;Green!&rdquo;</strong>, <strong>&ldquo;Dance!&rdquo;</strong>,{' '}
+                    <strong>&ldquo;Come here!&rdquo;</strong>, <strong>&ldquo;Bark!&rdquo;</strong>,{' '}
+                    <strong>&ldquo;Siren!&rdquo;</strong>, <strong>&ldquo;Rainbow!&rdquo;</strong>, or{' '}
+                    <strong>&ldquo;Hey {calibration.botName}!&rdquo;</strong>
+                  </span>
+                </div>
+                <label className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-[#1d4ed8] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={anyWordMode}
+                    onChange={(e) => setAnyWordMode(e.target.checked)}
+                  />
+                  <span>Respond to command words directly (no need to say &ldquo;{calibration.botName}&rdquo; first)</span>
+                </label>
                 {lastHeard && (
-                  <div className="mt-1 text-[#5643c7]">
+                  <div className="text-[#5643c7]">
                     👂 Heard: &ldquo;{lastHeard}&rdquo;
                   </div>
                 )}

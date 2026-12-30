@@ -763,6 +763,7 @@ export function App() {
             initialBlocks={loadedInventionBlocks}
             completedMissionIds={progress.completedMissionIds}
             calibration={calibration}
+            onUpdateCalibration={updateCalibration}
             hardware={hardware}
             connectionMode={connectionMode}
             botState={botState}
@@ -780,6 +781,7 @@ export function App() {
         {tab === 'cockpit' && (
           <LiveCockpit
             calibration={calibration}
+            onUpdateCalibration={updateCalibration}
             hardware={hardware}
             connectionMode={connectionMode}
             botState={botState}
@@ -855,6 +857,7 @@ export function App() {
         hardware={hardware}
         connectionMode={connectionMode}
         deviceLabel={deviceLabel}
+        botState={botState}
         calibration={calibration}
         onUpdateCalibration={updateCalibration}
         progress={progress}

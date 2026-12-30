@@ -7,6 +7,7 @@ import type {
   MissionCheckSummary,
   RgbColor,
   SensorCondition,
+  SensorThresholds,
   SfxKind,
   SongKind,
   SpeedPreset,
@@ -137,9 +138,17 @@ function flattenBlocks(blocks: BlockItem[]): BlockItem[] {
   return out;
 }
 
+export const DEFAULT_SENSOR_THRESHOLDS: SensorThresholds = {
+  soundThreshold: 220,
+  lightThreshold: 380,
+  ultrasonicThresholdCm: 20,
+};
+
 export interface RunProgramOptions {
   blocks: BlockItem[];
   startTrigger?: StartTrigger;
+  startWord?: string;
+  thresholds?: Partial<SensorThresholds>;
   runOnHardware: boolean;
   hardware: MbotHardwareDriver;
   simAudio: boolean;
@@ -157,6 +166,8 @@ export interface RunProgramOptions {
   };
   onHighlightBlock: (blockId: string | null) => void;
   onWaitingForSensor?: (cond: SensorCondition | null) => void;
+  onWaitingForWord?: (word: string | null) => void;
+  waitForSpokenWord?: (word: string, abortSignal: AbortSignal) => Promise<void>;
   abortSignal: AbortSignal;
 }
 
@@ -271,7 +282,8 @@ function sleepAbortable(ms: number, signal: AbortSignal): Promise<void> {
 function checkCondition(
   cond: SensorCondition,
   thresholdCm: number,
-  state: LiveBotState
+  state: LiveBotState,
+  thresholds: SensorThresholds
 ): boolean {
   switch (cond) {
     case 'obstacleNear':
@@ -281,13 +293,13 @@ function checkCondition(
     case 'onBlackLine':
       return state.lineValue < 3;
     case 'darkRoom':
-      return state.lightLevel < 380;
+      return state.lightLevel < thresholds.lightThreshold;
     case 'brightRoom':
-      return state.lightLevel >= 380;
+      return state.lightLevel >= thresholds.lightThreshold;
     case 'loudSound':
-      return state.soundLevel >= 360;
+      return state.soundLevel >= thresholds.soundThreshold;
     case 'quietRoom':
-      return state.soundLevel < 360;
+      return state.soundLevel < thresholds.soundThreshold;
   }
 }
 
@@ -295,6 +307,8 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
   const {
     blocks,
     startTrigger = 'runClick',
+    startWord = 'go',
+    thresholds: rawThresholds,
     runOnHardware,
     hardware,
     simAudio,
@@ -307,8 +321,17 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     getArenaEnv,
     onHighlightBlock,
     onWaitingForSensor,
+    onWaitingForWord,
+    waitForSpokenWord,
     abortSignal,
   } = opts;
+
+  const thresholds: SensorThresholds = {
+    soundThreshold: rawThresholds?.soundThreshold ?? DEFAULT_SENSOR_THRESHOLDS.soundThreshold,
+    lightThreshold: rawThresholds?.lightThreshold ?? DEFAULT_SENSOR_THRESHOLDS.lightThreshold,
+    ultrasonicThresholdCm:
+      rawThresholds?.ultrasonicThresholdCm ?? DEFAULT_SENSOR_THRESHOLDS.ultrasonicThresholdCm,
+  };
 
   const collectedIds = new Set<string>();
   const timeScale = slowMo && !(runOnHardware && hardware.getMode() !== 'disconnected') ? 1.85 : 1;
@@ -327,6 +350,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     maxRepeatCount: 0,
     usedNestedLoop: false,
     usedSensorCondition: new Set<SensorCondition>(),
+    wordsTriggered: new Set<string>(),
     distanceTravelledCm: 0,
     totalTurnDegrees: 0,
     stoppedNearToy: false,
@@ -362,7 +386,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
       // Check sensor stop condition before moving further
       if (stopCondition) {
         const cur = getState();
-        if (checkCondition(stopCondition.cond, stopCondition.thresholdCm, cur)) {
+        if (checkCondition(stopCondition.cond, stopCondition.thresholdCm, cur, thresholds)) {
           if (stopCondition.cond === 'obstacleNear') summary.stoppedNearToy = true;
           if (stopCondition.cond === 'onBlackLine') summary.stoppedOnBlackLine = true;
           break;
@@ -571,14 +595,19 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
         }
         case 'waitUntil': {
           const cond = block.condition || 'loudSound';
-          const threshold = block.distanceThresholdCm ?? 20;
+          const threshold = block.distanceThresholdCm ?? thresholds.ultrasonicThresholdCm;
           summary.usedSensorCondition.add(cond);
           await waitForSensorCondition(cond, threshold);
           break;
         }
+        case 'waitWord': {
+          const word = (block.triggerWord || 'go').trim().toLowerCase() || 'go';
+          await waitForWordTrigger(word);
+          break;
+        }
         case 'ifSensor': {
           const cond = block.condition || 'obstacleNear';
-          const threshold = block.distanceThresholdCm ?? 20;
+          const threshold = block.distanceThresholdCm ?? thresholds.ultrasonicThresholdCm;
           summary.usedSensorCondition.add(cond);
           // Sync virtual sensors right before evaluating
           const env = getArenaEnv();
@@ -601,7 +630,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
                 lightLevel: virt.lightLevel,
                 soundLevel: virt.soundLevel,
               };
-          if (checkCondition(cond, threshold, evalState)) {
+          if (checkCondition(cond, threshold, evalState, thresholds)) {
             await runList(block.children || [], depth + 1);
           } else {
             await sleepAbortable(120, abortSignal);
@@ -638,7 +667,7 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
               lightLevel: virt.lightLevel,
               soundLevel: virt.soundLevel,
             };
-        if (checkCondition(cond, thresholdCm, evalState)) {
+        if (checkCondition(cond, thresholdCm, evalState, thresholds)) {
           return;
         }
         await sleepAbortable(60, abortSignal);
@@ -648,14 +677,32 @@ export async function executeBlockProgram(opts: RunProgramOptions): Promise<Miss
     }
   };
 
+  const waitForWordTrigger = async (word: string) => {
+    const clean = word.trim().toLowerCase() || 'go';
+    onWaitingForWord?.(clean);
+    try {
+      if (waitForSpokenWord) {
+        await waitForSpokenWord(clean, abortSignal);
+      } else {
+        await sleepAbortable(100, abortSignal);
+      }
+      summary.wordsTriggered.add(clean);
+    } finally {
+      onWaitingForWord?.(null);
+    }
+  };
+
   try {
-    if (startTrigger && startTrigger !== 'runClick') {
+    if (startTrigger === 'spokenWord') {
+      await waitForWordTrigger(startWord);
+    } else if (startTrigger && startTrigger !== 'runClick') {
       summary.usedSensorCondition.add(startTrigger);
-      await waitForSensorCondition(startTrigger, 20);
+      await waitForSensorCondition(startTrigger, thresholds.ultrasonicThresholdCm);
     }
     await runList(blocks, 0);
   } finally {
     onWaitingForSensor?.(null);
+    onWaitingForWord?.(null);
     onHighlightBlock(null);
     updateState((prev) => ({ ...prev, leftSpeed: 0, rightSpeed: 0, buzzerHz: 0 }));
     if (useRealHw) {
