@@ -207,7 +207,7 @@ export const SensorTunerPanel: React.FC<SensorTunerPanelProps> = ({
             className="w-full accent-[#f59e0b]"
           />
           <p className="text-[10px] font-bold text-[#6d7891] leading-snug">
-            Raise in a sunny room or lower in evening lamp light!
+            External Light must be in <strong>Port 3 or 4 (ANA⚫)</strong>; for Onboard <strong>Port 6</strong>, cup a finger over the dome beside the top LEDs!
           </p>
         </div>
 

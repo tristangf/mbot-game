@@ -495,6 +495,57 @@ export const SensorWiringGuide: React.FC<SensorWiringGuideProps> = ({
           </ol>
         </div>
       </div>
+
+      {/* mCore Hardware Port Rules & Light/Sound Troubleshooting Guide */}
+      <div className="rounded-2xl bg-[#f0f9ff] border-2 border-[#bae6fd] p-3.5 flex flex-col gap-2 text-xs">
+        <div className="font-black text-[#0c4a6e] text-[13px]">
+          📖 mCore Port Colour Rule &amp; Sensor Troubleshooting
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-bold text-[#1e3a5f]">
+          <div className="rounded-xl bg-white/90 border border-[#bae6fd] p-2.5">
+            <div className="font-black text-[#0369a1] mb-1">
+              🔵🟡 Ports 1 &amp; 2 — Digital Only (DIG)
+            </div>
+            <p className="leading-relaxed">
+              Use for <strong>Yellow / Blue / White</strong> modules: <strong>👀 Ultrasonic Eyes</strong>,{' '}
+              <strong>〰️ Line Follower</strong>, and <strong>💡 4-LED RGB Strip</strong>. They have{' '}
+              <em>no analog pin</em>, so Black-tag Light/Sound sensors will not read here.
+            </p>
+          </div>
+          <div className="rounded-xl bg-white/90 border border-[#fde68a] p-2.5">
+            <div className="font-black text-[#92400e] mb-1">
+              ⚫ Ports 3 &amp; 4 — Analog + Digital (ANA⚫)
+            </div>
+            <p className="leading-relaxed">
+              <strong>Required</strong> for <strong>Black-tag</strong> analog sensors:{' '}
+              <strong>☀️ External Me Light Sensor</strong> and <strong>🎤 Me Sound Sensor</strong>.
+              (Built-in Onboard Light Sensor is always <strong>Port 6</strong>.)
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white/90 border border-[#bae6fd] p-2.5 text-[11px] font-bold text-[#334155]">
+          <div className="font-black text-[#0c4a6e] mb-1">
+            🔎 Light Sensor Not Changing When Dark? Check These 3 Things:
+          </div>
+          <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+            <li>
+              <strong>Check the RJ25 port:</strong> External Me Light Sensor must be in{' '}
+              <strong>Port 3 or Port 4</strong> (never Port 1 or 2).
+            </li>
+            <li>
+              <strong>Match the app setting:</strong> Tap <em>Apply This Configuration</em> above (or check{' '}
+              <em>Connect &amp; Parent Setup → Left / Main Light</em>). If set to{' '}
+              <strong>Port 6 (Onboard)</strong>, cover the tiny clear dome right on top of the blue mCore board!
+            </li>
+            <li>
+              <strong>Watch out for mBot&apos;s own LEDs:</strong> The onboard Light Sensor sits right beside
+              mBot&apos;s two bright top LEDs — cup a finger closely over the clear dome (or turn LEDs off) and
+              use <strong>🎛️ Tune Sensors → Auto-Tune to Room</strong>.
+            </li>
+          </ol>
+        </div>
+      </div>
     </div>
   );
 };
