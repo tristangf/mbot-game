@@ -281,6 +281,38 @@ export function findAnalogPortWarnings(cal: MbotCalibration): string[] {
   return warnings;
 }
 
+/**
+ * Safely migrates any previously saved calibration that assigned Black-tag analog
+ * sensors (Light / Sound) to mCore's digital-only Ports 1 or 2.
+ */
+export function sanitizeCalibrationPorts(cal: MbotCalibration): MbotCalibration {
+  const next: MbotCalibration = { ...cal };
+  const sp = next.soundPort ?? 4;
+
+  // Migrate old Side-by-Side preset (Light on P1, Ultrasonic on P3, Sound on P4) -> fixed P1/P3/P4
+  if (next.lightPort === 1 && next.ultrasonicPort === 3 && sp === 4 && !(next.extLedPort ?? 0)) {
+    return { ...next, ultrasonicPort: 1, lightPort: 3, soundPort: 4 };
+  }
+
+  if (next.lightPort === 1 || next.lightPort === 2) {
+    next.lightPort = 6; // Fall back to built-in Onboard Light Sensor
+  }
+  if (next.lightRightPort === 1 || next.lightRightPort === 2) {
+    next.lightRightPort = 0;
+  }
+  if (sp === 1 || sp === 2) {
+    const taken = new Set([next.lightPort, next.lightRightPort ?? 0]);
+    if (!taken.has(4)) {
+      next.soundPort = 4;
+    } else if (!taken.has(3)) {
+      next.soundPort = 3;
+    } else {
+      next.soundPort = 0;
+    }
+  }
+  return next;
+}
+
 export function computeDualLightSteer(
   leftLight: number,
   rightLight: number,

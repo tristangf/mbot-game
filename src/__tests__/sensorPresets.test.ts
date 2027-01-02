@@ -4,6 +4,7 @@ import {
   findAnalogPortWarnings,
   findPortConflicts,
   matchSensorPresetId,
+  sanitizeCalibrationPorts,
   SENSOR_CONFIG_PRESETS,
 } from '../data/sensorPresets';
 import type { MbotCalibration } from '../types';
@@ -41,9 +42,28 @@ describe('Sensor Wiring Presets & Port Conflict Detection', () => {
     }
   });
 
-  it('flags analog sensors assigned to digital-only Ports 1 or 2', () => {
+  it('flags analog sensors assigned to digital-only Ports 1 or 2 and auto-migrates stale saved settings', () => {
     const bad: MbotCalibration = { ...BASE_CAL, lightPort: 1, soundPort: 2 };
     expect(findAnalogPortWarnings(bad)).toHaveLength(2);
+
+    const fixed = sanitizeCalibrationPorts(bad);
+    expect(findAnalogPortWarnings(fixed)).toEqual([]);
+    expect(fixed.lightPort).toBe(6);
+    expect(fixed.soundPort).toBe(4);
+
+    // Old Side-by-Side preset auto-migrates cleanly to Ultrasonic P1, Light P3, Sound P4
+    const oldSideBySide: MbotCalibration = {
+      ...BASE_CAL,
+      ultrasonicPort: 3,
+      linePort: 2,
+      lightPort: 1,
+      soundPort: 4,
+      extLedPort: 0,
+    };
+    const migrated = sanitizeCalibrationPorts(oldSideBySide);
+    expect(findAnalogPortWarnings(migrated)).toEqual([]);
+    expect(findPortConflicts(migrated)).toEqual([]);
+    expect(matchSensorPresetId(migrated)).toBe('side-by-side');
   });
 
   it('detects when two sensors are assigned to the same RJ25 port', () => {

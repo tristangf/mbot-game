@@ -30,6 +30,7 @@ import {
   TOY_FRIENDS,
   WORLDS,
 } from './data/curriculum';
+import { sanitizeCalibrationPorts } from './data/sensorPresets';
 import { MbotHardwareDriver } from './lib/mbotHardware';
 import { setPreferredVoiceName, speakUkAloud } from './lib/soundAndSpeech';
 import type {
@@ -83,7 +84,9 @@ export function App() {
   const [calibration, setCalibration] = useState<MbotCalibration>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_CAL_KEY);
-      return raw ? { ...DEFAULT_CALIBRATION, ...JSON.parse(raw) } : DEFAULT_CALIBRATION;
+      return raw
+        ? sanitizeCalibrationPorts({ ...DEFAULT_CALIBRATION, ...JSON.parse(raw) })
+        : DEFAULT_CALIBRATION;
     } catch {
       return DEFAULT_CALIBRATION;
     }
@@ -184,7 +187,7 @@ export function App() {
   }, [progress]);
 
   const updateCalibration = (patch: Partial<MbotCalibration>) => {
-    setCalibration((prev) => ({ ...prev, ...patch }));
+    setCalibration((prev) => sanitizeCalibrationPorts({ ...prev, ...patch }));
   };
 
   const [todayKey] = useState(() => new Date().toISOString().slice(0, 10));
